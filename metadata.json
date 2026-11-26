@@ -1,0 +1,6 @@
+{
+  "name": "Apni Kundli",
+  "description": "सटीक वैदिक ज्योतिष एवं जन्म कुंडली ऐप — लग्न व नवांश (D9) चार्ट, ग्रह-नक्षत्र, विम्शोत्तरी दशा, मांगलिक/कालसर्प योग एवं जीवन विश्लेषण।",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
