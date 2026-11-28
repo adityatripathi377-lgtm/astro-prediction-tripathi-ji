@@ -7,14 +7,19 @@ import type {
   AyanamsaCode,
   BhinnashtakvargaRow,
   BirthDetails,
+  CalculationAuditInfo,
   CalculationSettings,
+  DashaYearConvention,
   DignityState,
+  DstStatus,
   GrahaId,
   HouseAnalysis,
   KundliResult,
   LifeAreaAnalysis,
   MahadashaPeriod,
+  PlanetaryAvasthas,
   PlanetPosition,
+  RahuKetuAspectTradition,
   SarvashtakvargaSign,
   YogaDoshaItem,
 } from '../types/kundli.ts';
@@ -52,35 +57,35 @@ export const RASHIS = [
   { index: 11, nameHi: 'मीन', nameEn: 'Pisces', lordId: 'Guru' as GrahaId, lordHi: 'गुरु', element: 'जल', tatva: 'जल', vashya: 'जलचर', nature: 'द्विस्वभाव' },
 ];
 
-// 27 Nakshatras with Vedic attributes & Pada syllables
+// 27 Nakshatras with Vedic attributes, English names & Pada syllables
 export const NAKSHATRAS = [
-  { nameHi: 'अश्विनी', lordId: 'Ketu' as GrahaId, lordHi: 'केतु', gan: 'देव', nadi: 'आदि', yoni: 'अश्व', letters: ['चू', 'चे', 'चो', 'ला'] },
-  { nameHi: 'भरणी', lordId: 'Shukra' as GrahaId, lordHi: 'शुक्र', gan: 'मनुष्य', nadi: 'मध्य', yoni: 'गज', letters: ['ली', 'लू', 'ले', 'लो'] },
-  { nameHi: 'कृत्तिका', lordId: 'Surya' as GrahaId, lordHi: 'सूर्य', gan: 'राक्षस', nadi: 'अंत्य', yoni: 'मेष', letters: ['अ', 'ई', 'उ', 'ए'] },
-  { nameHi: 'रोहिणी', lordId: 'Chandra' as GrahaId, lordHi: 'चंद्र', gan: 'मनुष्य', nadi: 'अंत्य', yoni: 'सर्प', letters: ['ओ', 'वा', 'वी', 'वू'] },
-  { nameHi: 'मृगशिरा', lordId: 'Mangal' as GrahaId, lordHi: 'मंगल', gan: 'देव', nadi: 'मध्य', yoni: 'सर्प', letters: ['वे', 'वो', 'का', 'की'] },
-  { nameHi: 'आर्द्रा', lordId: 'Rahu' as GrahaId, lordHi: 'राहु', gan: 'मनुष्य', nadi: 'आदि', yoni: 'श्वान', letters: ['कू', 'घ', 'ङ', 'छ'] },
-  { nameHi: 'पुनर्वसु', lordId: 'Guru' as GrahaId, lordHi: 'गुरु', gan: 'देव', nadi: 'आदि', yoni: 'मार्जार', letters: ['के', 'को', 'हा', 'ही'] },
-  { nameHi: 'पुष्य', lordId: 'Shani' as GrahaId, lordHi: 'शनि', gan: 'देव', nadi: 'मध्य', yoni: 'मेष', letters: ['हू', 'हे', 'हो', 'डा'] },
-  { nameHi: 'आश्लेषा', lordId: 'Budha' as GrahaId, lordHi: 'बुध', gan: 'राक्षस', nadi: 'अंत्य', yoni: 'मार्जार', letters: ['डी', 'डू', 'डे', 'डो'] },
-  { nameHi: 'मघा', lordId: 'Ketu' as GrahaId, lordHi: 'केतु', gan: 'राक्षस', nadi: 'अंत्य', yoni: 'मूषक', letters: ['मा', 'मी', 'मू', 'मे'] },
-  { nameHi: 'पूर्वा फाल्गुनी', lordId: 'Shukra' as GrahaId, lordHi: 'शुक्र', gan: 'मनुष्य', nadi: 'मध्य', yoni: 'मूषक', letters: ['मो', 'टा', 'टी', 'टू'] },
-  { nameHi: 'उत्तरा फाल्गुनी', lordId: 'Surya' as GrahaId, lordHi: 'सूर्य', gan: 'मनुष्य', nadi: 'आदि', yoni: 'गौ', letters: ['टे', 'टो', 'पा', 'पी'] },
-  { nameHi: 'हस्त', lordId: 'Chandra' as GrahaId, lordHi: 'चंद्र', gan: 'देव', nadi: 'आदि', yoni: 'महिष', letters: ['पू', 'ष', 'ण', 'ठ'] },
-  { nameHi: 'चित्रा', lordId: 'Mangal' as GrahaId, lordHi: 'मंगल', gan: 'राक्षस', nadi: 'मध्य', yoni: 'व्याघ्र', letters: ['पे', 'पो', 'रा', 'री'] },
-  { nameHi: 'स्वाति', lordId: 'Rahu' as GrahaId, lordHi: 'राहु', gan: 'देव', nadi: 'अंत्य', yoni: 'महिष', letters: ['रू', 'रे', 'रो', 'ता'] },
-  { nameHi: 'विशाखा', lordId: 'Guru' as GrahaId, lordHi: 'गुरु', gan: 'राक्षस', nadi: 'अंत्य', yoni: 'व्याघ्र', letters: ['ती', 'तू', 'ते', 'तो'] },
-  { nameHi: 'अनुराधा', lordId: 'Shani' as GrahaId, lordHi: 'शनि', gan: 'देव', nadi: 'मध्य', yoni: 'मृग', letters: ['ना', 'नी', 'नू', 'ने'] },
-  { nameHi: 'ज्येष्ठा', lordId: 'Budha' as GrahaId, lordHi: 'बुध', gan: 'राक्षस', nadi: 'आदि', yoni: 'मृग', letters: ['नो', 'या', 'यी', 'यू'] },
-  { nameHi: 'मूल', lordId: 'Ketu' as GrahaId, lordHi: 'केतु', gan: 'राक्षस', nadi: 'आदि', yoni: 'श्वान', letters: ['ये', 'यो', 'भा', 'भी'] },
-  { nameHi: 'पूर्वाषाढ़ा', lordId: 'Shukra' as GrahaId, lordHi: 'शुक्र', gan: 'मनुष्य', nadi: 'मध्य', yoni: 'वानर', letters: ['भू', 'धा', 'फा', 'ढा'] },
-  { nameHi: 'उत्तराषाढ़ा', lordId: 'Surya' as GrahaId, lordHi: 'सूर्य', gan: 'मनुष्य', nadi: 'अंत्य', yoni: 'नकुल', letters: ['भे', 'भो', 'जा', 'जी'] },
-  { nameHi: 'श्रवण', lordId: 'Chandra' as GrahaId, lordHi: 'चंद्र', gan: 'देव', nadi: 'अंत्य', yoni: 'वानर', letters: ['खी', 'खू', 'खे', 'खो'] },
-  { nameHi: 'धनिष्ठा', lordId: 'Mangal' as GrahaId, lordHi: 'मंगल', gan: 'राक्षस', nadi: 'मध्य', yoni: 'सिंह', letters: ['गा', 'गी', 'गू', 'गे'] },
-  { nameHi: 'शतभिषा', lordId: 'Rahu' as GrahaId, lordHi: 'राहु', gan: 'राक्षस', nadi: 'आदि', yoni: 'अश्व', letters: ['गो', 'सा', 'सी', 'सू'] },
-  { nameHi: 'पूर्वा भाद्रपद', lordId: 'Guru' as GrahaId, lordHi: 'गुरु', gan: 'मनुष्य', nadi: 'आदि', yoni: 'सिंह', letters: ['से', 'सो', 'दा', 'दी'] },
-  { nameHi: 'उत्तरा भाद्रपद', lordId: 'Shani' as GrahaId, lordHi: 'शनि', gan: 'मनुष्य', nadi: 'मध्य', yoni: 'गौ', letters: ['दू', 'थ', 'झ', 'ञ'] },
-  { nameHi: 'रेवती', lordId: 'Budha' as GrahaId, lordHi: 'बुध', gan: 'देव', nadi: 'अंत्य', yoni: 'गज', letters: ['दे', 'दो', 'चा', 'ची'] },
+  { nameHi: 'अश्विनी', nameEn: 'Ashwini', lordId: 'Ketu' as GrahaId, lordHi: 'केतु', lordEn: 'Ketu', deityHi: 'अश्विनी कुमार', deityEn: 'Ashwini Kumaras', gan: 'देव', nadi: 'आदि', yoni: 'अश्व', letters: ['चू', 'चे', 'चो', 'ला'] },
+  { nameHi: 'भरणी', nameEn: 'Bharani', lordId: 'Shukra' as GrahaId, lordHi: 'शुक्र', lordEn: 'Venus', deityHi: 'यम', deityEn: 'Yama', gan: 'मनुष्य', nadi: 'मध्य', yoni: 'गज', letters: ['ली', 'लू', 'ले', 'लो'] },
+  { nameHi: 'कृत्तिका', nameEn: 'Krittika', lordId: 'Surya' as GrahaId, lordHi: 'सूर्य', lordEn: 'Sun', deityHi: 'अग्नि', deityEn: 'Agni', gan: 'राक्षस', nadi: 'अंत्य', yoni: 'मेष', letters: ['अ', 'ई', 'उ', 'ए'] },
+  { nameHi: 'रोहिणी', nameEn: 'Rohini', lordId: 'Chandra' as GrahaId, lordHi: 'चंद्र', lordEn: 'Moon', deityHi: 'ब्रह्मा / प्रजापति', deityEn: 'Brahma / Prajapati', gan: 'मनुष्य', nadi: 'अंत्य', yoni: 'सर्प', letters: ['ओ', 'वा', 'वी', 'वू'] },
+  { nameHi: 'मृगशिरा', nameEn: 'Mrigashira', lordId: 'Mangal' as GrahaId, lordHi: 'मंगल', lordEn: 'Mars', deityHi: 'सोम (चंद्र)', deityEn: 'Soma', gan: 'देव', nadi: 'मध्य', yoni: 'सर्प', letters: ['वे', 'वो', 'का', 'की'] },
+  { nameHi: 'आर्द्रा', nameEn: 'Ardra', lordId: 'Rahu' as GrahaId, lordHi: 'राहु', lordEn: 'Rahu', deityHi: 'रुद्र', deityEn: 'Rudra', gan: 'मनुष्य', nadi: 'आदि', yoni: 'श्वान', letters: ['कू', 'घ', 'ङ', 'छ'] },
+  { nameHi: 'पुनर्वसु', nameEn: 'Punarvasu', lordId: 'Guru' as GrahaId, lordHi: 'गुरु', lordEn: 'Jupiter', deityHi: 'अदिति', deityEn: 'Aditi', gan: 'देव', nadi: 'आदि', yoni: 'मार्जार', letters: ['के', 'को', 'हा', 'ही'] },
+  { nameHi: 'पुष्य', nameEn: 'Pushya', lordId: 'Shani' as GrahaId, lordHi: 'शनि', lordEn: 'Saturn', deityHi: 'बृहस्पति', deityEn: 'Brihaspati', gan: 'देव', nadi: 'मध्य', yoni: 'मेष', letters: ['हू', 'हे', 'हो', 'डा'] },
+  { nameHi: 'आश्लेषा', nameEn: 'Ashlesha', lordId: 'Budha' as GrahaId, lordHi: 'बुध', lordEn: 'Mercury', deityHi: 'नाग / सर्प', deityEn: 'Nagas (Serpents)', gan: 'राक्षस', nadi: 'अंत्य', yoni: 'मार्जार', letters: ['डी', 'डू', 'डे', 'डो'] },
+  { nameHi: 'मघा', nameEn: 'Magha', lordId: 'Ketu' as GrahaId, lordHi: 'केतु', lordEn: 'Ketu', deityHi: 'पितृगण', deityEn: 'Pitris (Ancestors)', gan: 'राक्षस', nadi: 'अंत्य', yoni: 'मूषक', letters: ['मा', 'मी', 'मू', 'मे'] },
+  { nameHi: 'पूर्वा फाल्गुनी', nameEn: 'Purva Phalguni', lordId: 'Shukra' as GrahaId, lordHi: 'शुक्र', lordEn: 'Venus', deityHi: 'भग', deityEn: 'Bhaga', gan: 'मनुष्य', nadi: 'मध्य', yoni: 'मूषक', letters: ['मो', 'टा', 'टी', 'टू'] },
+  { nameHi: 'उत्तरा फाल्गुनी', nameEn: 'Uttara Phalguni', lordId: 'Surya' as GrahaId, lordHi: 'सूर्य', lordEn: 'Sun', deityHi: 'अर्यमा', deityEn: 'Aryaman', gan: 'मनुष्य', nadi: 'आदि', yoni: 'गौ', letters: ['टे', 'टो', 'पा', 'पी'] },
+  { nameHi: 'हस्त', nameEn: 'Hasta', lordId: 'Chandra' as GrahaId, lordHi: 'चंद्र', lordEn: 'Moon', deityHi: 'सविता (सूर्य)', deityEn: 'Savitar', gan: 'देव', nadi: 'आदि', yoni: 'महिष', letters: ['पू', 'ष', 'ण', 'ठ'] },
+  { nameHi: 'चित्रा', nameEn: 'Chitra', lordId: 'Mangal' as GrahaId, lordHi: 'मंगल', lordEn: 'Mars', deityHi: 'त्वष्टा / विश्वकर्मा', deityEn: 'Tvashtar / Vishwakarma', gan: 'राक्षस', nadi: 'मध्य', yoni: 'व्याघ्र', letters: ['पे', 'पो', 'रा', 'री'] },
+  { nameHi: 'स्वाति', nameEn: 'Swati', lordId: 'Rahu' as GrahaId, lordHi: 'राहु', lordEn: 'Rahu', deityHi: 'वायु', deityEn: 'Vayu', gan: 'देव', nadi: 'अंत्य', yoni: 'महिष', letters: ['रू', 'रे', 'रो', 'ता'] },
+  { nameHi: 'विशाखा', nameEn: 'Vishakha', lordId: 'Guru' as GrahaId, lordHi: 'गुरु', lordEn: 'Jupiter', deityHi: 'इंद्राग्नि', deityEn: 'Indragni', gan: 'राक्षस', nadi: 'अंत्य', yoni: 'व्याघ्र', letters: ['ती', 'तू', 'ते', 'तो'] },
+  { nameHi: 'अनुराधा', nameEn: 'Anuradha', lordId: 'Shani' as GrahaId, lordHi: 'शनि', lordEn: 'Saturn', deityHi: 'मित्र', deityEn: 'Mitra', gan: 'देव', nadi: 'मध्य', yoni: 'मृग', letters: ['ना', 'नी', 'नू', 'ने'] },
+  { nameHi: 'ज्येष्ठा', nameEn: 'Jyeshtha', lordId: 'Budha' as GrahaId, lordHi: 'बुध', lordEn: 'Mercury', deityHi: 'इंद्र', deityEn: 'Indra', gan: 'राक्षस', nadi: 'आदि', yoni: 'मृग', letters: ['नो', 'या', 'यी', 'यू'] },
+  { nameHi: 'मूल', nameEn: 'Mula', lordId: 'Ketu' as GrahaId, lordHi: 'केतु', lordEn: 'Ketu', deityHi: 'निरृति', deityEn: 'Nirriti', gan: 'राक्षस', nadi: 'आदि', yoni: 'श्वान', letters: ['ये', 'यो', 'भा', 'भी'] },
+  { nameHi: 'पूर्वाषाढ़ा', nameEn: 'Purva Ashadha', lordId: 'Shukra' as GrahaId, lordHi: 'शुक्र', lordEn: 'Venus', deityHi: 'आपः (जल)', deityEn: 'Apas', gan: 'मनुष्य', nadi: 'मध्य', yoni: 'वानर', letters: ['भू', 'धा', 'फा', 'ढा'] },
+  { nameHi: 'उत्तराषाढ़ा', nameEn: 'Uttara Ashadha', lordId: 'Surya' as GrahaId, lordHi: 'सूर्य', lordEn: 'Sun', deityHi: 'विश्वेदेवा', deityEn: 'Vishvedevas', gan: 'मनुष्य', nadi: 'अंत्य', yoni: 'नकुल', letters: ['भे', 'भो', 'जा', 'जी'] },
+  { nameHi: 'श्रवण', nameEn: 'Shravana', lordId: 'Chandra' as GrahaId, lordHi: 'चंद्र', lordEn: 'Moon', deityHi: 'विष्णु', deityEn: 'Vishnu', gan: 'देव', nadi: 'अंत्य', yoni: 'वानर', letters: ['खी', 'खू', 'खे', 'खो'] },
+  { nameHi: 'धनिष्ठा', nameEn: 'Dhanishta', lordId: 'Mangal' as GrahaId, lordHi: 'मंगल', lordEn: 'Mars', deityHi: 'अष्ट वसु', deityEn: 'Ashta Vasus', gan: 'राक्षस', nadi: 'मध्य', yoni: 'सिंह', letters: ['गा', 'गी', 'गू', 'गे'] },
+  { nameHi: 'शतभिषा', nameEn: 'Shatabhisha', lordId: 'Rahu' as GrahaId, lordHi: 'राहु', lordEn: 'Rahu', deityHi: 'वरुण', deityEn: 'Varuna', gan: 'राक्षस', nadi: 'आदि', yoni: 'अश्व', letters: ['गो', 'सा', 'सी', 'सू'] },
+  { nameHi: 'पूर्वा भाद्रपद', nameEn: 'Purva Bhadrapada', lordId: 'Guru' as GrahaId, lordHi: 'गुरु', lordEn: 'Jupiter', deityHi: 'अज एकपाद', deityEn: 'Aja Ekapada', gan: 'मनुष्य', nadi: 'आदि', yoni: 'सिंह', letters: ['से', 'सो', 'दा', 'दी'] },
+  { nameHi: 'उत्तरा भाद्रपद', nameEn: 'Uttara Bhadrapada', lordId: 'Shani' as GrahaId, lordHi: 'शनि', lordEn: 'Saturn', deityHi: 'अहिर्बुध्न्य', deityEn: 'Ahir Budhnya', gan: 'मनुष्य', nadi: 'मध्य', yoni: 'गौ', letters: ['दू', 'थ', 'झ', 'ञ'] },
+  { nameHi: 'रेवती', nameEn: 'Revati', lordId: 'Budha' as GrahaId, lordHi: 'बुध', lordEn: 'Mercury', deityHi: 'पूषा', deityEn: 'Pushan', gan: 'देव', nadi: 'अंत्य', yoni: 'गज', letters: ['दे', 'दो', 'चा', 'ची'] },
 ];
 
 export const GRAHA_META: Record<GrahaId, { nameHi: string; shortHi: string; nameEn: string; nature: 'शुभ' | 'पाप' | 'मिश्रित' }> = {
@@ -184,6 +189,64 @@ const BHAVA_TITLES: Record<number, string> = {
   12: 'द्वादश भाव (व्यय, विदेश एवं मोक्ष)',
 };
 
+const BHAVA_TITLES_EN: Record<number, string> = {
+  1: '1st House (Lagna / Self & Vitality)',
+  2: '2nd House (Wealth, Speech & Family)',
+  3: '3rd House (Courage, Effort & Siblings)',
+  4: '4th House (Home, Mother & Comforts)',
+  5: '5th House (Intellect, Progeny & Creativity)',
+  6: '6th House (Competition, Health & Service)',
+  7: '7th House (Marriage & Partnerships)',
+  8: '8th House (Longevity, Research & Transformation)',
+  9: '9th House (Fortune, Dharma & Higher Learning)',
+  10: '10th House (Career, Karma & Authority)',
+  11: '11th House (Gains, Income & Networks)',
+  12: '12th House (Expenses, Foreign & Liberation)',
+};
+
+const BHAVA_LIFE_AREAS: Record<number, { hi: string[]; en: string[] }> = {
+  1: { hi: ['व्यक्तित्व', 'शारीरिक स्वास्थ्य', 'आत्मविश्वास', 'जीवन दिशा'], en: ['Personality', 'Physical Vitality', 'Self-Confidence', 'Life Direction'] },
+  2: { hi: ['संचित धन', 'वाणी', 'कुटुंब', 'भोजन व संस्कार'], en: ['Accumulated Wealth', 'Speech', 'Early Family', 'Values & Savings'] },
+  3: { hi: ['साहस एवं पराक्रम', 'छोटे भाई-बहन', 'संवाद व लेखन', 'छोटी यात्राएँ'], en: ['Courage & Initiative', 'Younger Siblings', 'Communication', 'Short Journeys'] },
+  4: { hi: ['माता', 'मन की शांति', 'भूमि-भवन', 'वाहन सुख'], en: ['Mother', 'Emotional Peace', 'Property & Home', 'Vehicles'] },
+  5: { hi: ['बुद्धि एवं शिक्षा', 'संतान', 'प्रेम संबंध', 'रचनात्मकता व पूर्वपुण्य'], en: ['Intellect & Learning', 'Children', 'Romance', 'Creativity & Merit'] },
+  6: { hi: ['रोग प्रतिरोधक क्षमता', 'ऋण एवं शत्रु', 'प्रतिस्पर्धा', 'सेवा कार्य'], en: ['Health Resilience', 'Debts & Rivals', 'Competitive Exams', 'Daily Service'] },
+  7: { hi: ['विवाह', 'जीवनसाथी', 'व्यावसायिक साझेदारी', 'जनसंपर्क'], en: ['Marriage', 'Life Partner', 'Business Partnerships', 'Public Dealings'] },
+  8: { hi: ['दीर्घायु', 'गूढ़ शोध', 'अचानक बदलाव', 'संयुक्त संपत्ति/बीमा'], en: ['Longevity', 'Occult & Research', 'Sudden Transformations', 'Shared Assets'] },
+  9: { hi: ['भाग्य', 'धर्म व गुरु', 'पिता', 'उच्च शिक्षा व लंबी यात्रा'], en: ['Fortune & Luck', 'Dharma & Mentors', 'Father', 'Higher Education & Travel'] },
+  10: { hi: ['करियर एवं कर्म', 'पद-प्रतिष्ठा', 'नेतृत्व', 'सामाजिक सम्मान'], en: ['Career & Karma', 'Authority & Rank', 'Leadership', 'Social Standing'] },
+  11: { hi: ['नियमित आय व लाभ', 'बड़े भाई-बहन', 'मित्र नेटवर्क', 'इच्छापूर्ति'], en: ['Income & Gains', 'Elder Siblings', 'Social Networks', 'Aspirations'] },
+  12: { hi: ['व्यय व निवेश', 'विदेश संपर्क', 'निद्रा व विश्राम', 'आध्यात्मिक मोक्ष'], en: ['Expenses & Investments', 'Foreign Links', 'Rest & Sleep', 'Spirituality & Liberation'] },
+};
+
+export const DIGNITY_EN_MAP: Record<DignityState, string> = {
+  'उच्च': 'Exalted',
+  'मूलत्रिकोण': 'Mool Trikona',
+  'स्वराशि': 'Own Sign',
+  'मित्र राशि': 'Friendly Sign',
+  'सम राशि': 'Neutral Sign',
+  'शत्रु राशि': 'Enemy Sign',
+  'नीच': 'Debilitated',
+};
+
+const FUNCTIONAL_NATURE_EN_MAP: Record<PlanetPosition['functionalNature'], string> = {
+  'योगकारक': 'Yogakaraka',
+  'कारक / शुभ': 'Functional Benefic',
+  'सम': 'Neutral',
+  'मारक / संघर्षप्रद': 'Maraka / Challenging',
+};
+
+// Classical Parashari Mool Trikona degrees (0-indexed rashi, inclusive min deg, exclusive max deg)
+const MOOL_TRIKONA_SPECS: Partial<Record<GrahaId, { sign: number; minDeg: number; maxDeg: number }>> = {
+  Surya: { sign: 4, minDeg: 0, maxDeg: 20 },      // Leo 0-20
+  Chandra: { sign: 1, minDeg: 3, maxDeg: 30 },    // Taurus 3-30 (0-3 is Exaltation)
+  Mangal: { sign: 0, minDeg: 0, maxDeg: 12 },     // Aries 0-12
+  Budha: { sign: 5, minDeg: 15, maxDeg: 20 },     // Virgo 15-20 (0-15 is Exaltation, 20-30 Own)
+  Guru: { sign: 8, minDeg: 0, maxDeg: 10 },       // Sagittarius 0-10
+  Shukra: { sign: 6, minDeg: 0, maxDeg: 15 },     // Libra 0-15
+  Shani: { sign: 10, minDeg: 0, maxDeg: 20 },     // Aquarius 0-20
+};
+
 export function normalizeDeg(deg: number): number {
   const res = deg % 360;
   return res < 0 ? res + 360 : res;
@@ -197,14 +260,22 @@ export function formatDegMinSec(degInSign: number): string {
   return `${String(d).padStart(2, '0')}°${String(m).padStart(2, '0')}'${String(s).padStart(2, '0')}"`;
 }
 
-/**
- * Converts local wall-clock birth date/time in an IANA timezone to exact UTC Date.
- */
-export function localDateTimeToUTC(
+export function resolveDashaDaysPerYear(convention?: DashaYearConvention): number {
+  if (convention === '365.25636') return 365.25636;
+  if (convention === '360') return 360;
+  return 365.2425;
+}
+
+export function resolveLocalDateTimeUTC(
   dateStr: string,
   timeStr: string,
   ianaTimezone: string
-): Date {
+): {
+  birthUtc: Date;
+  offsetMinutes: number;
+  offsetLabel: string;
+  dstStatus: DstStatus;
+} {
   const [year, month, day] = dateStr.split('-').map(Number);
   const timeParts = timeStr.split(':').map(Number);
   const hour = timeParts[0] || 0;
@@ -225,7 +296,27 @@ export function localDateTimeToUTC(
     hour12: false,
   });
 
-  for (let i = 0; i < 3; i++) {
+  const getOffsetAtUtc = (utcMs: number): number => {
+    const parts = formatter.formatToParts(new Date(utcMs));
+    const map: Record<string, number> = {};
+    for (const p of parts) {
+      if (p.type !== 'literal') {
+        map[p.type] = Number(p.value);
+      }
+    }
+    const h = map.hour === 24 ? 0 : map.hour;
+    const renderedAsUtc = Date.UTC(
+      map.year,
+      map.month - 1,
+      map.day,
+      h,
+      map.minute,
+      map.second
+    );
+    return Math.round((renderedAsUtc - utcMs) / 60000);
+  };
+
+  for (let i = 0; i < 4; i++) {
     const parts = formatter.formatToParts(new Date(guess));
     const map: Record<string, number> = {};
     for (const p of parts) {
@@ -247,7 +338,68 @@ export function localDateTimeToUTC(
     if (Math.abs(diff) < 1000) break;
   }
 
-  return new Date(guess);
+  const birthUtc = new Date(guess);
+  const offsetMinutes = getOffsetAtUtc(guess);
+
+  // Determine DST vs Standard vs Ambiguous vs Non-existent wall clock time
+  const roundTripParts = formatter.formatToParts(birthUtc);
+  const rMap: Record<string, number> = {};
+  for (const p of roundTripParts) {
+    if (p.type !== 'literal') rMap[p.type] = Number(p.value);
+  }
+  const rH = rMap.hour === 24 ? 0 : rMap.hour;
+  const roundTripAsUtc = Date.UTC(rMap.year, rMap.month - 1, rMap.day, rH, rMap.minute, rMap.second);
+
+  const renderAsUtc = (utcMs: number): number => {
+    const parts = formatter.formatToParts(new Date(utcMs));
+    const map: Record<string, number> = {};
+    for (const p of parts) {
+      if (p.type !== 'literal') map[p.type] = Number(p.value);
+    }
+    const h = map.hour === 24 ? 0 : map.hour;
+    return Date.UTC(map.year, map.month - 1, map.day, h, map.minute, map.second);
+  };
+
+  let dstStatus: DstStatus = 'standard';
+  if (Math.abs(roundTripAsUtc - targetAsUtc) >= 60000) {
+    dstStatus = 'nonexistent';
+  } else {
+    // A local wall-clock time is ambiguous (fall-back fold) iff a distinct UTC instant
+    // (shifted by ±60m or ±30m DST step) produces the exact same wall-clock date/time.
+    const isFold = [3600000, -3600000, 1800000, -1800000].some(
+      (deltaMs) => Math.abs(renderAsUtc(guess + deltaMs) - targetAsUtc) < 60000
+    );
+    if (isFold) {
+      dstStatus = 'ambiguous';
+    } else {
+      // Compare against January & July of the same year in the same timezone
+      const janOff = getOffsetAtUtc(Date.UTC(year, 0, 15, 12, 0, 0));
+      const julOff = getOffsetAtUtc(Date.UTC(year, 6, 15, 12, 0, 0));
+      const stdOff = Math.min(janOff, julOff);
+      if (offsetMinutes > stdOff) {
+        dstStatus = 'dst';
+      }
+    }
+  }
+
+  const sign = offsetMinutes >= 0 ? '+' : '-';
+  const absMin = Math.abs(offsetMinutes);
+  const hh = String(Math.floor(absMin / 60)).padStart(2, '0');
+  const mm = String(absMin % 60).padStart(2, '0');
+  const offsetLabel = `UTC${sign}${hh}:${mm}`;
+
+  return { birthUtc, offsetMinutes, offsetLabel, dstStatus };
+}
+
+/**
+ * Converts local wall-clock birth date/time in an IANA timezone to exact UTC Date.
+ */
+export function localDateTimeToUTC(
+  dateStr: string,
+  timeStr: string,
+  ianaTimezone: string
+): Date {
+  return resolveLocalDateTimeUTC(dateStr, timeStr, ianaTimezone).birthUtc;
 }
 
 /**
@@ -327,15 +479,110 @@ function getNavamsaRashiIndex(siderealLon: number): number {
   return (startSign + padaInSign) % 12;
 }
 
-function getDignity(id: GrahaId, rashiIndex: number): DignityState {
-  if (EXALTATION_SIGN[id] === rashiIndex) return 'उच्च';
-  if (DEBILITATION_SIGN[id] === rashiIndex) return 'नीच';
-  if (OWN_SIGNS[id].includes(rashiIndex)) return 'स्वराशि';
+export function evaluateDignity(
+  id: GrahaId,
+  rashiIndex: number,
+  degInSign?: number
+): { dignity: DignityState; isMoolTrikona: boolean } {
+  const mt = MOOL_TRIKONA_SPECS[id];
+  if (mt && mt.sign === rashiIndex && typeof degInSign === 'number') {
+    if (degInSign >= mt.minDeg && degInSign < mt.maxDeg) {
+      return { dignity: 'मूलत्रिकोण', isMoolTrikona: true };
+    }
+    // Check if inside own/exaltation segment outside Mool Trikona arc
+    if (EXALTATION_SIGN[id] === rashiIndex) {
+      return { dignity: 'उच्च', isMoolTrikona: false };
+    }
+    if (OWN_SIGNS[id].includes(rashiIndex)) {
+      return { dignity: 'स्वराशि', isMoolTrikona: false };
+    }
+  }
+  if (EXALTATION_SIGN[id] === rashiIndex) return { dignity: 'उच्च', isMoolTrikona: false };
+  if (DEBILITATION_SIGN[id] === rashiIndex) return { dignity: 'नीच', isMoolTrikona: false };
+  if (OWN_SIGNS[id].includes(rashiIndex)) return { dignity: 'स्वराशि', isMoolTrikona: false };
 
   const signLord = RASHIS[rashiIndex].lordId;
-  if (FRIENDS[id].includes(signLord)) return 'मित्र राशि';
-  if (ENEMIES[id].includes(signLord)) return 'शत्रु राशि';
-  return 'सम राशि';
+  if (FRIENDS[id].includes(signLord)) return { dignity: 'मित्र राशि', isMoolTrikona: false };
+  if (ENEMIES[id].includes(signLord)) return { dignity: 'शत्रु राशि', isMoolTrikona: false };
+  return { dignity: 'सम राशि', isMoolTrikona: false };
+}
+
+function getDignity(id: GrahaId, rashiIndex: number, degInSign?: number): DignityState {
+  return evaluateDignity(id, rashiIndex, degInSign).dignity;
+}
+
+function computePlanetaryAvasthas(params: {
+  id: GrahaId;
+  rashiIndex: number;
+  degInSign: number;
+  dignity: DignityState;
+  isCombust: boolean;
+  isRetrograde: boolean;
+  maleficTouchCount: number;
+}): PlanetaryAvasthas {
+  const { rashiIndex, degInSign, dignity, isCombust, isRetrograde, maleficTouchCount } = params;
+  const isOdd = rashiIndex % 2 === 0; // Aries(0) is odd sign
+  const slice = Math.min(4, Math.floor(degInSign / 6)); // 0..4
+  const orderedIdx = isOdd ? slice : 4 - slice;
+
+  const baladiTable: { hi: string; en: string; pct: number }[] = [
+    { hi: 'बाल अवस्था', en: 'Bala (Infant)', pct: 25 },
+    { hi: 'कुमार अवस्था', en: 'Kumara (Adolescent)', pct: 50 },
+    { hi: 'युवा अवस्था', en: 'Yuva (Youthful Peak)', pct: 100 },
+    { hi: 'वृद्ध अवस्था', en: 'Vriddha (Aged)', pct: 35 },
+    { hi: 'मृत अवस्था', en: 'Mrita (Dormant)', pct: 15 },
+  ];
+  const baladi = baladiTable[orderedIdx];
+
+  let jagradadiHi = 'स्वप्न (मध्यम जागरूक)';
+  let jagradadiEn = 'Swapna (Dreaming / Moderate)';
+  if (['उच्च', 'मूलत्रिकोण', 'स्वराशि'].includes(dignity)) {
+    jagradadiHi = 'जाग्रत (पूर्ण सक्रिय)';
+    jagradadiEn = 'Jagrat (Awake / Full Results)';
+  } else if (['नीच', 'शत्रु राशि'].includes(dignity)) {
+    jagradadiHi = 'सुषुप्त (सुस्त / विलंबकारी)';
+    jagradadiEn = 'Sushupta (Sleeping / Delayed)';
+  }
+
+  let deeptadiHi = 'शांत (संतुलित)';
+  let deeptadiEn = 'Shanta (Peaceful)';
+  if (dignity === 'उच्च') {
+    deeptadiHi = 'दीप्त (तेजस्वी)';
+    deeptadiEn = 'Deepta (Radiant)';
+  } else if (isCombust) {
+    deeptadiHi = 'विकला / अस्त (सूर्य समीप क्षीण)';
+    deeptadiEn = 'Vikala / Combust';
+  } else if (dignity === 'मूलत्रिकोण' || dignity === 'स्वराशि') {
+    deeptadiHi = 'स्वस्थ (प्रसन्न व स्थिर)';
+    deeptadiEn = 'Swastha (Comfortable & Steady)';
+  } else if (dignity === 'मित्र राशि') {
+    deeptadiHi = 'मुदित (मित्र क्षेत्र में प्रसन्न)';
+    deeptadiEn = 'Mudita (Delighted)';
+  } else if (dignity === 'नीच') {
+    deeptadiHi = maleficTouchCount > 0 ? 'दीन / खल (संघर्षशील)' : 'दीन (निर्बल)';
+    deeptadiEn = maleficTouchCount > 0 ? 'Deena / Khala (Strained)' : 'Deena (Distressed)';
+  } else if (dignity === 'शत्रु राशि') {
+    deeptadiHi = maleficTouchCount > 0 ? 'पीड़ित (पाप प्रभाव सहित)' : 'दुखित (शत्रु क्षेत्र)';
+    deeptadiEn = maleficTouchCount > 0 ? 'Peedita (Afflicted)' : 'Dukhita (Troubled)';
+  } else if (isRetrograde) {
+    deeptadiHi = 'शक्त / वक्री (उच्च चेष्टा)';
+    deeptadiEn = 'Shakta (Retrograde Empowered)';
+  }
+
+  const noteHi = `${baladi.hi} (${baladi.pct}% अभिव्यक्ति क्षमता), ${jagradadiHi} तथा ${deeptadiHi} अवस्था इस ग्रह के फल देने की गति व स्पष्टता निर्धारित करती है।`;
+  const noteEn = `${baladi.en} (${baladi.pct}% delivery), ${jagradadiEn}, and ${deeptadiEn} govern how strongly and smoothly this planet manifests its results.`;
+
+  return {
+    baladiHi: baladi.hi,
+    baladiEn: baladi.en,
+    baladiStrengthPct: baladi.pct,
+    jagradadiHi,
+    jagradadiEn,
+    deeptadiHi,
+    deeptadiEn,
+    noteHi,
+    noteEn,
+  };
 }
 
 function addDaysToIso(startDate: Date, days: number): Date {
@@ -365,13 +612,19 @@ function getPayaFromMoonHouse(moonHouse: number): string {
   return 'लौह (लोहा)';
 }
 
-function getAspectedHouses(planetId: GrahaId, fromHouse: number): number[] {
+export function getAspectedHouses(
+  planetId: GrahaId,
+  fromHouse: number,
+  rahuKetuAspects: RahuKetuAspectTradition = 'parashari_5_7_9'
+): number[] {
   const wrap = (h: number) => ((h - 1) % 12) + 1;
   const targets = [wrap(fromHouse + 6)]; // 7th aspect common to all
   if (planetId === 'Mangal') {
     targets.push(wrap(fromHouse + 3), wrap(fromHouse + 7)); // 4th & 8th
-  } else if (planetId === 'Guru' || planetId === 'Rahu' || planetId === 'Ketu') {
+  } else if (planetId === 'Guru') {
     targets.push(wrap(fromHouse + 4), wrap(fromHouse + 8)); // 5th & 9th
+  } else if ((planetId === 'Rahu' || planetId === 'Ketu') && rahuKetuAspects === 'parashari_5_7_9') {
+    targets.push(wrap(fromHouse + 4), wrap(fromHouse + 8)); // 5th & 9th Parashari school
   } else if (planetId === 'Shani') {
     targets.push(wrap(fromHouse + 2), wrap(fromHouse + 9)); // 3rd & 10th
   }
@@ -381,7 +634,8 @@ function getAspectedHouses(planetId: GrahaId, fromHouse: number): number[] {
 function buildHouseAnalyses(
   lagnaRashiIndex: number,
   planets: PlanetPosition[],
-  bhavaCusps?: number[]
+  bhavaCusps?: number[],
+  rahuKetuAspects: RahuKetuAspectTradition = 'parashari_5_7_9'
 ): HouseAnalysis[] {
   const planetById = new Map(planets.map((p) => [p.id, p]));
   const analyses: HouseAnalysis[] = [];
@@ -390,6 +644,7 @@ function buildHouseAnalyses(
     const signIndex = (lagnaRashiIndex + h - 1) % 12;
     const rashi = RASHIS[signIndex];
     const lordPlanet = planetById.get(rashi.lordId)!;
+    const lordPlacedRashi = RASHIS[lordPlanet.rashiIndex];
     const occupants = planets.filter((p) => p.house === h);
     const cuspLongitude =
       bhavaCusps && bhavaCusps.length === 12
@@ -397,23 +652,40 @@ function buildHouseAnalyses(
         : signIndex * 30;
 
     // Find aspects falling on this house
-    const aspectsFrom: string[] = [];
+    const aspectingPlanets: PlanetPosition[] = [];
     for (const p of planets) {
       if (p.house === h) continue;
-      const aspected = getAspectedHouses(p.id, p.house);
+      const aspected = getAspectedHouses(p.id, p.house, rahuKetuAspects);
       if (aspected.includes(h)) {
-        aspectsFrom.push(p.nameHi);
+        aspectingPlanets.push(p);
       }
     }
+    const aspectsFrom = aspectingPlanets.map((p) => p.nameHi);
+    const aspectsFromEn = aspectingPlanets.map((p) => p.nameEn);
 
-    const beneficOccupants = occupants.filter((p) =>
-      ['Guru', 'Shukra', 'Chandra', 'Budha'].includes(p.id)
-    );
-    const maleficOccupants = occupants.filter((p) =>
-      ['Shani', 'Rahu', 'Ketu', 'Mangal'].includes(p.id)
-    );
+    const isNaturalBenefic = (id: GrahaId) => ['Guru', 'Shukra', 'Chandra', 'Budha'].includes(id);
+    const beneficOccupants = occupants.filter((p) => isNaturalBenefic(p.id));
+    const maleficOccupants = occupants.filter((p) => !isNaturalBenefic(p.id));
+
+    const beneficInfluencesHi: string[] = [
+      ...beneficOccupants.map((p) => `${p.nameHi} की शुभ स्थिति (${p.dignity})`),
+      ...aspectingPlanets.filter((p) => isNaturalBenefic(p.id)).map((p) => `${p.nameHi} की शुभ दृष्टि (${p.house}वें भाव से)`),
+    ];
+    const beneficInfluencesEn: string[] = [
+      ...beneficOccupants.map((p) => `${p.nameEn} placed in ${p.dignityEn ?? p.dignity}`),
+      ...aspectingPlanets.filter((p) => isNaturalBenefic(p.id)).map((p) => `Benefic aspect from ${p.nameEn} (H${p.house})`),
+    ];
+    const maleficInfluencesHi: string[] = [
+      ...maleficOccupants.map((p) => `${p.nameHi} की उपस्थिति (${p.dignity})`),
+      ...aspectingPlanets.filter((p) => !isNaturalBenefic(p.id)).map((p) => `${p.nameHi} की दृष्टि (${p.house}वें भाव से)`),
+    ];
+    const maleficInfluencesEn: string[] = [
+      ...maleficOccupants.map((p) => `${p.nameEn} occupant (${p.dignityEn ?? p.dignity})`),
+      ...aspectingPlanets.filter((p) => !isNaturalBenefic(p.id)).map((p) => `Malefic aspect from ${p.nameEn} (H${p.house})`),
+    ];
+
     const isLordStrong =
-      ['उच्च', 'स्वराशि', 'मित्र राशि'].includes(lordPlanet.dignity) &&
+      ['उच्च', 'मूलत्रिकोण', 'स्वराशि', 'मित्र राशि'].includes(lordPlanet.dignity) &&
       ![6, 8, 12].includes(lordPlanet.house);
 
     let strengthLabel: 'प्रबल' | 'संतुलित' | 'प्रयास साध्य' = 'संतुलित';
@@ -426,39 +698,117 @@ function buildHouseAnalyses(
     ) {
       strengthLabel = 'प्रयास साध्य';
     }
+    const strengthLabelEn: HouseAnalysis['strengthLabelEn'] =
+      strengthLabel === 'प्रबल' ? 'Strong' : strengthLabel === 'संतुलित' ? 'Balanced' : 'Needs Effort';
 
     const occNames = occupants.map((o) => `${o.nameHi} (${o.dignity})`).join(', ');
+    const occNamesEn = occupants.map((o) => `${o.nameEn} (${o.dignityEn ?? DIGNITY_EN_MAP[o.dignity]})`).join(', ');
     const aspectText =
       aspectsFrom.length > 0
         ? `इस भाव पर ${aspectsFrom.join(', ')} की दृष्टि पड़ रही है। `
         : '';
+    const aspectTextEn =
+      aspectsFromEn.length > 0
+        ? `Aspected by ${aspectsFromEn.join(', ')}. `
+        : '';
 
     const lordLocationText = `इस भाव में ${rashi.nameHi} राशि है, जिसके स्वामी ${rashi.lordHi} कुंडली के ${lordPlanet.house}वें भाव (${lordPlanet.rashiNameHi} राशि, ${lordPlanet.dignity}) में स्थित हैं। `;
+    const lordLocationTextEn = `This house holds ${rashi.nameEn}, ruled by ${lordPlanet.nameEn} placed in the ${lordPlanet.house}th house (${lordPlacedRashi.nameEn}, ${lordPlanet.dignityEn ?? DIGNITY_EN_MAP[lordPlanet.dignity]}). `;
+
+    const lordImpactHi =
+      [1, 4, 5, 7, 9, 10, 11].includes(lordPlanet.house)
+        ? `भावेश का ${lordPlanet.house}वें शुभ स्थान में जाना इस भाव के फलों को सहारा और स्थिरता प्रदान करता है। `
+        : [6, 8, 12].includes(lordPlanet.house)
+        ? `भावेश के त्रिक भाव (${lordPlanet.house}वें) में जाने से इस भाव के परिणाम परिश्रम और धैर्य के बाद परिपक्व होते हैं। `
+        : `भावेश की ${lordPlanet.house}वें भाव में स्थिति इस क्षेत्र के फलों को सीधे उस भाव के विषयों से जोड़ती है। `;
+
+    const lordImpactEn =
+      [1, 4, 5, 7, 9, 10, 11].includes(lordPlanet.house)
+        ? `Because the house lord occupies supportive house ${lordPlanet.house}, outcomes of this bhava receive natural momentum and stability. `
+        : [6, 8, 12].includes(lordPlanet.house)
+        ? `With the lord placed in dusthana house ${lordPlanet.house}, results ripen after sustained effort, adaptation, and experience. `
+        : `Placing the lord in house ${lordPlanet.house} links this house's affairs directly with ${BHAVA_LIFE_AREAS[lordPlanet.house].en[0].toLowerCase()}. `;
 
     const occText =
       occupants.length > 0
         ? `यहाँ ${occNames} विराजमान हैं। `
         : `इस भाव में कोई ग्रह स्थित नहीं है, अतः इस भाव का फल मुख्यतः भावेश ${rashi.lordHi} और दृष्टियों से तय होगा। `;
+    const occTextEn =
+      occupants.length > 0
+        ? `Occupied by ${occNamesEn}. `
+        : `Empty house — outcomes depend primarily on lord ${lordPlanet.nameEn} and incoming aspects. `;
 
     const domainNuance = getHouseMeaningHindi(h, lordPlanet.house, occupants, aspectsFrom);
+    const domainNuanceEn = getHouseMeaningEnglish(h, lordPlanet.house, occupants, aspectsFromEn);
 
     analyses.push({
       houseNumber: h,
       bhavaNameHi: BHAVA_TITLES[h],
+      bhavaNameEn: BHAVA_TITLES_EN[h],
+      lifeAreasHi: BHAVA_LIFE_AREAS[h].hi,
+      lifeAreasEn: BHAVA_LIFE_AREAS[h].en,
       signIndex,
       signNameHi: rashi.nameHi,
+      signNameEn: rashi.nameEn,
       cuspLongitude: Number(cuspLongitude.toFixed(4)),
       lordId: rashi.lordId,
       lordNameHi: rashi.lordHi,
+      lordNameEn: lordPlanet.nameEn,
       lordPlacedHouse: lordPlanet.house,
+      lordPlacedSignHi: lordPlacedRashi.nameHi,
+      lordPlacedSignEn: lordPlacedRashi.nameEn,
       occupants,
       aspectsFrom,
-      summaryHi: `${lordLocationText}${occText}${aspectText}${domainNuance}`,
+      aspectsFromEn,
+      beneficInfluencesHi,
+      beneficInfluencesEn,
+      maleficInfluencesHi,
+      maleficInfluencesEn,
+      summaryHi: `${lordLocationText}${lordImpactHi}${occText}${aspectText}${domainNuance}`,
+      summaryEn: `${lordLocationTextEn}${lordImpactEn}${occTextEn}${aspectTextEn}${domainNuanceEn}`,
       strengthLabel,
+      strengthLabelEn,
     });
   }
 
   return analyses;
+}
+
+function getHouseMeaningEnglish(
+  house: number,
+  lordHouse: number,
+  occupants: PlanetPosition[],
+  aspectsEn: string[]
+): string {
+  const hasJupiter = occupants.some((p) => p.id === 'Guru') || aspectsEn.includes('Jupiter');
+  const hasSaturn = occupants.some((p) => p.id === 'Shani') || aspectsEn.includes('Saturn');
+
+  switch (house) {
+    case 1:
+      return `Represents physique, temperament, and life direction. ${hasJupiter ? "Jupiter's influence adds wisdom, dignity, and resilience." : 'Self-clarity and steady vitality guide your path.'}`;
+    case 2:
+      return `Governs savings, speech, and family heritage. ${[2, 5, 9, 11].includes(lordHouse) ? 'A supportive dhana-lord position aids financial accumulation.' : 'Measured speech and disciplined saving strengthen material security.'}`;
+    case 3:
+      return `Indicates courage, communication, and siblings. ${occupants.some((p) => p.id === 'Mangal' || p.id === 'Surya') ? 'Energetic planets here boost enterprise and initiative.' : 'Consistent communication and persistence unlock steady breakthroughs.'}`;
+    case 4:
+      return `Reflects mother, inner peace, home, and vehicles. ${[1, 4, 7, 9, 10].includes(lordHouse) ? 'Favorable 4th-lord placement supports real estate and domestic harmony.' : 'Patient planning gradually builds lasting property and emotional calm.'}`;
+    case 5:
+      return `Governs intellect, children, creativity, and poorva punya. ${hasJupiter ? 'Jupiter connects wisdom, good counsel, and progeny blessings.' : 'Structured study and creative focus drive long-term merit.'}`;
+    case 6:
+      return `Relates to competition, service, debts, and health routines. ${hasSaturn || occupants.some((p) => p.id === 'Mangal') ? 'Disciplined effort helps overcome rivals and obstacles.' : 'Balanced routine and preventive wellness keep work and health smooth.'}`;
+    case 7:
+      return `Represents marriage, spouse, and public/business partnerships. ${hasJupiter ? "Jupiter's touch encourages maturity, fairness, and stability in union." : 'Open dialogue and mutual respect sustain harmonious partnerships.'}`;
+    case 8:
+      return `Signifies longevity, deep research, transformation, and shared assets. ${[1, 5, 9].includes(lordHouse) ? 'Strong alignment with investigative, technical, or spiritual depth.' : 'Prudent financial risk management prevents unnecessary turbulence.'}`;
+    case 9:
+      return `Governs fortune, dharma, mentors, father, and higher education. ${[1, 4, 5, 9, 10, 11].includes(lordHouse) ? 'Fortune lord placement attracts timely guidance and higher opportunities.' : 'Integrity, respect for elders, and persistent dharma elevate luck.'}`;
+    case 10:
+      return `Core house of career, karma, authority, and public reputation. ${[1, 4, 5, 9, 10, 11].includes(lordHouse) ? 'Supports professional elevation, responsibility, and recognition.' : 'Consistent skill-building and patience establish lasting authority.'}`;
+    case 11:
+      return `Denotes gains, income streams, elder siblings, and social networks. ${occupants.length > 0 || [1, 2, 5, 9, 10, 11].includes(lordHouse) ? 'Supports diverse revenue channels and helpful alliances.' : 'Strategic long-term networking compounds financial returns.'}`;
+    default:
+      return `Governs expenditures, foreign connections, sleep, and spiritual detachment. ${hasJupiter ? 'Encourages purposeful charity, travel, or spiritual study.' : 'Mindful budgeting and restorative rest maintain balance.'}`;
+  }
 }
 
 function getHouseMeaningHindi(
@@ -548,42 +898,39 @@ function getHouseMeaningHindi(
   }
 }
 
-function calculateVimshottariDasha(
+export function calculateVimshottariDasha(
   moonSiderealLon: number,
   birthUtc: Date,
-  now: Date
+  now: Date,
+  daysPerYear = 365.2425
 ): {
   mahadashas: MahadashaPeriod[];
   currentMahadasha: MahadashaPeriod | null;
   currentAntardasha: AntardashaPeriod | null;
 } {
   const nakshatraSpan = 360 / 27; // 13.333333... deg
-  const nakIdx = Math.floor(moonSiderealLon / nakshatraSpan);
+  const nakIdx = Math.min(26, Math.floor(moonSiderealLon / nakshatraSpan));
   const posInNak = moonSiderealLon - nakIdx * nakshatraSpan;
   const fractionRemaining = 1 - posInNak / nakshatraSpan;
 
   const startLordId = NAKSHATRAS[nakIdx].lordId;
   const startOrderIdx = VIMSHOTTARI_ORDER.findIndex((x) => x.id === startLordId);
 
-  const DAYS_PER_YEAR = 365.2425;
   const mahadashas: MahadashaPeriod[] = [];
   let cursorDate = new Date(birthUtc.getTime());
   let currentMahadasha: MahadashaPeriod | null = null;
   let currentAntardasha: AntardashaPeriod | null = null;
 
-  // Generate 1 full 120-year cycle (9 Mahadashas) + 1 extra if needed to cover 100+ years
   for (let i = 0; i < 9; i++) {
     const seq = VIMSHOTTARI_ORDER[(startOrderIdx + i) % 9];
     const effectiveYears = i === 0 ? seq.years * fractionRemaining : seq.years;
     const mStart = new Date(cursorDate.getTime());
-    const mEnd = addDaysToIso(mStart, effectiveYears * DAYS_PER_YEAR);
+    const mEnd = addDaysToIso(mStart, effectiveYears * daysPerYear);
     const isMCurrent = now >= mStart && now < mEnd;
 
-    // Antardashas within this Mahadasha
-    // Note: For the very first partial Mahadasha at birth, calculate full theoretical MD dates backwards from mEnd so Antardasha slices match exact birth balance!
     const fullMStart =
       i === 0
-        ? addDaysToIso(mEnd, -(seq.years * DAYS_PER_YEAR))
+        ? addDaysToIso(mEnd, -(seq.years * daysPerYear))
         : mStart;
 
     const antardashas: AntardashaPeriod[] = [];
@@ -594,10 +941,9 @@ function calculateVimshottariDasha(
       const adSeq = VIMSHOTTARI_ORDER[(mdStartOrderIdx + j) % 9];
       const adYears = (seq.years * adSeq.years) / 120.0;
       const adStart = new Date(adCursor.getTime());
-      const adEnd = addDaysToIso(adStart, adYears * DAYS_PER_YEAR);
+      const adEnd = j === 8 ? mEnd : addDaysToIso(adStart, adYears * daysPerYear);
       adCursor = adEnd;
 
-      // Skip Antardashas that ended completely before birth
       if (adEnd <= birthUtc) continue;
 
       const clampedStart = adStart < birthUtc ? birthUtc : adStart;
@@ -608,6 +954,8 @@ function calculateVimshottariDasha(
         lordNameHi: GRAHA_META[adSeq.id].nameHi,
         startDate: formatDateIso(clampedStart),
         endDate: formatDateIso(adEnd),
+        startMs: clampedStart.getTime(),
+        endMs: adEnd.getTime(),
         durationMonths: Number((adYears * 12).toFixed(1)),
         isCurrent: isAdCurrent,
       };
@@ -623,6 +971,8 @@ function calculateVimshottariDasha(
       yearsTotal: seq.years,
       startDate: formatDateIso(mStart),
       endDate: formatDateIso(mEnd),
+      startMs: mStart.getTime(),
+      endMs: mEnd.getTime(),
       isCurrent: isMCurrent,
       antardashas,
     };
@@ -664,7 +1014,8 @@ const KAALSARP_NAMES: Record<number, string> = {
 
 function analyzeYogasAndDoshas(
   lagnaRashiIndex: number,
-  planets: PlanetPosition[]
+  planets: PlanetPosition[],
+  rahuKetuAspects: RahuKetuAspectTradition = 'parashari_5_7_9'
 ): YogaDoshaItem[] {
   const getP = (id: GrahaId) => planets.find((p) => p.id === id)!;
   const surya = getP('Surya');
@@ -687,34 +1038,46 @@ function analyzeYogasAndDoshas(
 
   let manglikCancelled = false;
   let cancelReason = '';
+  let cancelReasonEn = '';
   if (isMangalLagna) {
-    if (['उच्च', 'स्वराशि'].includes(mangal.dignity)) {
+    if (['उच्च', 'मूलत्रिकोण', 'स्वराशि'].includes(mangal.dignity)) {
       manglikCancelled = true;
       cancelReason = `मंगल अपनी ${mangal.dignity} (${mangal.rashiNameHi}) में होने से दोष का प्रभाव काफी शांत हो जाता है।`;
+      cancelReasonEn = `Mars in ${DIGNITY_EN_MAP[mangal.dignity]} (${RASHIS[mangal.rashiIndex].nameEn}) significantly mitigates Kuja Dosha.`;
     } else if (
       guru.house === mangal.house ||
-      getAspectedHouses('Guru', guru.house).includes(mangal.house)
+      getAspectedHouses('Guru', guru.house, rahuKetuAspects).includes(mangal.house)
     ) {
       manglikCancelled = true;
       cancelReason = 'मंगल पर देवगुरु बृहस्पति की शुभ दृष्टि या युति होने से मांगलिक दोष का परिहार हो रहा है।';
+      cancelReasonEn = "Jupiter's aspect or conjunction on Mars provides classical Manglik cancellation.";
     }
   }
 
   items.push({
     id: 'manglik-dosha',
     titleHi: 'मांगलिक दोष (मंगल दोष)',
+    titleEn: 'Mangal Dosha (Kuja Dosha)',
     category: 'दोष',
     present: isMangalLagna,
+    cancelled: isMangalLagna && manglikCancelled,
+    statusType: !isMangalLagna ? 'absent' : manglikCancelled ? 'cancelled' : 'full',
     statusLabelHi: isMangalLagna
       ? manglikCancelled
         ? 'आंशिक / परिहार युक्त मांगलिक'
         : 'मांगलिक दोष उपस्थित'
       : 'मांगलिक दोष नहीं है',
+    statusLabelEn: isMangalLagna
+      ? manglikCancelled
+        ? 'Partial / Cancelled'
+        : 'Present'
+      : 'Absent',
     severityOrStrengthHi: isMangalLagna
       ? manglikCancelled
         ? 'सौम्य प्रभाव'
         : 'प्रभावी'
       : 'दोष मुक्त',
+    severityOrStrengthEn: isMangalLagna ? (manglikCancelled ? 'Mild / Mitigated' : 'Active') : 'Free of Dosha',
     explanationHi: isMangalLagna
       ? `कुंडली में मंगल ${mangal.house}वें भाव (${mangal.rashiNameHi} राशि) में स्थित हैं${
           isMangalChandra ? ` तथा चंद्र कुंडली से भी ${moonHouseFromMoon}वें भाव में हैं` : ''
@@ -722,9 +1085,17 @@ function analyzeYogasAndDoshas(
       : `मंगल कुंडली के ${mangal.house}वें भाव में स्थित हैं (1, 2, 4, 7, 8, 12 में नहीं), इसलिए लग्न से मांगलिक दोष नहीं बनता है।${
           isMangalChandra ? ` (नोट: चंद्र कुंडली से मंगल ${moonHouseFromMoon}वें भाव में हैं, जिसका प्रभाव अत्यंत सामान्य रहता है।)` : ''
         }`,
+    explanationEn: isMangalLagna
+      ? `Mars sits in house ${mangal.house} (${RASHIS[mangal.rashiIndex].nameEn}) from Lagna${isMangalChandra ? ` and house ${moonHouseFromMoon} from Moon` : ''}, forming Kuja Dosha. ${cancelReasonEn}`
+      : `Mars occupies house ${mangal.house}, outside the classic Manglik houses (1, 2, 4, 7, 8, 12), so Lagna Manglik Dosha is absent.`,
     remedyOrGuidanceHi: isMangalLagna
       ? 'विवाह से पूर्व कुंडली मिलान अवश्य कराएँ। मंगलवार को हनुमान चालीसा का पाठ व क्रोध पर संयम शुभ फल देता है।'
       : 'मंगल ग्रह से संबंधित किसी विशेष दोष निवारण की आवश्यकता नहीं है।',
+    remedyOrGuidanceEn: isMangalLagna
+      ? 'Match both partner charts carefully before marriage; patience and Tuesday Hanuman Chalisa recitation bring harmony.'
+      : 'No special Mars pacification remedy is required.',
+    involvedPlanets: ['Mangal', ...(manglikCancelled && guru ? ['Guru'] : [])],
+    involvedHouses: [mangal.house],
   });
 
   // 2. Kaal Sarp Yog
@@ -741,38 +1112,79 @@ function analyzeYogasAndDoshas(
   items.push({
     id: 'kaalsarp-yog',
     titleHi: hasKaalSarp ? ksName : 'कालसर्प योग',
+    titleEn: hasKaalSarp ? `Kaal Sarp Yoga (Rahu in H${rahu.house})` : 'Kaal Sarp Yoga',
     category: 'दोष',
     present: hasKaalSarp,
+    statusType: hasKaalSarp ? 'full' : 'absent',
     statusLabelHi: hasKaalSarp ? `${ksName} उपस्थित` : 'कालसर्प योग नहीं है',
+    statusLabelEn: hasKaalSarp ? 'Present' : 'Absent',
     severityOrStrengthHi: hasKaalSarp ? 'प्रभावी' : 'दोष मुक्त',
+    severityOrStrengthEn: hasKaalSarp ? 'Active' : 'Free of Dosha',
     explanationHi: hasKaalSarp
       ? `कुंडली में सभी सातों ग्रह (सूर्य से शनि तक) राहु (${rahu.house}वाँ भाव) और केतु (${ketu.house}वाँ भाव) के मध्य एक ही अक्ष पर आ गए हैं। राहु ${rahu.house}वें भाव में होने से यह "${ksName}" कहलाता है।`
       : `सूर्य से शनि के मध्य के सभी ग्रह राहु-केतु अक्ष के एक ही तरफ सीमित नहीं हैं, इसलिए आपकी कुंडली में कालसर्प योग नहीं बन रहा है।`,
+    explanationEn: hasKaalSarp
+      ? `All seven classical planets fall on one side of the Rahu (H${rahu.house}) – Ketu (H${ketu.house}) axis, forming ${ksName}.`
+      : 'Planets span both sides of the Rahu–Ketu nodal axis, so Kaal Sarp Yoga is not formed.',
     remedyOrGuidanceHi: hasKaalSarp
       ? 'जीवन में धैर्य और निरंतरता बनाए रखें। शिव आराधना, महामृत्युंजय मंत्र जाप तथा राहु-केतु शांति इस योग के संघर्ष को कम कर सकारात्मक परिणाम देती है।'
       : 'राहु-केतु के इस योग की कोई बाधा आपकी कुंडली में नहीं है।',
+    remedyOrGuidanceEn: hasKaalSarp
+      ? 'Consistency, Lord Shiva worship, and Mahamrityunjaya chanting balance intense nodal cycles.'
+      : 'No Kaal Sarp nodal restriction affects this chart.',
+    involvedPlanets: ['Rahu', 'Ketu'],
+    involvedHouses: [rahu.house, ketu.house],
   });
 
   // 3. Gajakesari Yog (Guru in Kendra 1,4,7,10 from Chandra)
   const guruFromMoon = ((guru.rashiIndex - chandra.rashiIndex + 12) % 12) + 1;
   const hasGajakesari = [1, 4, 7, 10].includes(guruFromMoon);
+  const gajakesariWeak =
+    hasGajakesari &&
+    (guru.dignity === 'नीच' || guru.isCombust || [6, 8, 12].includes(guru.house));
   items.push({
     id: 'gajakesari-yog',
     titleHi: 'गजकेसरी राजयोग',
+    titleEn: 'Gajakesari Raj Yoga',
     category: 'राजयोग',
     present: hasGajakesari,
-    statusLabelHi: hasGajakesari ? 'शुभ गजकेसरी योग उपस्थित' : 'अनुपस्थित',
+    statusType: !hasGajakesari ? 'absent' : gajakesariWeak ? 'partial' : 'full',
+    statusLabelHi: hasGajakesari
+      ? gajakesariWeak
+        ? 'आंशिक गजकेसरी योग उपस्थित'
+        : 'शुभ गजकेसरी योग उपस्थित'
+      : 'अनुपस्थित',
+    statusLabelEn: hasGajakesari ? (gajakesariWeak ? 'Partial' : 'Full Raj Yoga') : 'Absent',
     severityOrStrengthHi: hasGajakesari
-      ? ['उच्च', 'स्वराशि', 'मित्र राशि'].includes(guru.dignity)
-        ? 'अत्यंत प्रबल'
-        : 'शुभ'
+      ? gajakesariWeak
+        ? 'मध्यम (गुरु नीच/अस्त/त्रिक भाव)'
+        : ['उच्च', 'मूलत्रिकोण', 'स्वराशि', 'मित्र राशि'].includes(guru.dignity)
+          ? 'अत्यंत प्रबल'
+          : 'शुभ'
       : 'सामान्य',
+    severityOrStrengthEn: hasGajakesari
+      ? gajakesariWeak
+        ? 'Moderate (Attenuated)'
+        : ['उच्च', 'मूलत्रिकोण', 'स्वराशि', 'मित्र राशि'].includes(guru.dignity)
+          ? 'Very Strong'
+          : 'Favorable'
+      : 'Not Formed',
     explanationHi: hasGajakesari
-      ? `देवगुरु बृहस्पति चंद्रमा से केंद्र (${guruFromMoon}वें भाव) में स्थित हैं। यह अत्यंत शुभ राजयोग माना जाता है जो व्यक्ति को बुद्धि, मान-सम्मान, नेतृत्व गुण और आर्थिक समृद्धि प्रदान करता है।`
+      ? `देवगुरु बृहस्पति चंद्रमा से केंद्र (${guruFromMoon}वें भाव) में स्थित हैं। यह अत्यंत शुभ राजयोग माना जाता है जो व्यक्ति को बुद्धि, मान-सम्मान, नेतृत्व गुण और आर्थिक समृद्धि प्रदान करता है।${gajakesariWeak ? ' (नोट: गुरु की नीच/अस्त या त्रिक भाव स्थिति के कारण फल धीरे-धीरे प्राप्त होता है।)' : ''}`
       : `चंद्रमा से गुरु ${guruFromMoon}वें भाव में हैं (केंद्र 1, 4, 7, 10 में नहीं), अतः यह विशिष्ट योग नहीं बन रहा है।`,
+    explanationEn: hasGajakesari
+      ? `Jupiter occupies a Kendra (${guruFromMoon}th sign) from the Moon, forming Gajakesari Yoga for wisdom, leadership, and respect.${gajakesariWeak ? ' Strength is moderated due to Jupiter placement or combustion.' : ''}`
+      : `Jupiter is ${guruFromMoon}th from the Moon (outside 1, 4, 7, 10 angles), so Gajakesari Yoga is absent.`,
     remedyOrGuidanceHi: hasGajakesari
       ? 'ज्ञान, शिक्षा, सलाहकार या प्रबंधन से जुड़े कार्यों में यह योग आपको विशेष ऊँचाई दिला सकता है।'
       : 'बृहस्पतिवार को गुरुजनों का सम्मान व ज्ञान अर्जन से गुरु का शुभ बल बढ़ता है।',
+    remedyOrGuidanceEn: hasGajakesari
+      ? 'Education, advisory roles, finance, and ethical leadership amplify this yoga.'
+      : 'Honoring teachers and Thursday charity strengthen Jupiter naturally.',
+    involvedPlanets: ['Guru', 'Chandra'],
+    involvedHouses: Array.from(new Set([guru.house, chandra.house])),
+    conditionsHi: 'चंद्रमा से गुरु केंद्र (1, 4, 7 या 10वें) भाव में हों।',
+    conditionsEn: 'Jupiter placed in a Kendra (1, 4, 7, or 10) from the natal Moon.',
   });
 
   // 4. Budhaditya Yog (Surya + Budha in same sign)
@@ -780,38 +1192,53 @@ function analyzeYogasAndDoshas(
   items.push({
     id: 'budhaditya-yog',
     titleHi: 'बुधादित्य योग',
+    titleEn: 'Budhaditya Yoga',
     category: 'शुभ योग',
     present: hasBudhaditya,
+    statusType: !hasBudhaditya ? 'absent' : budha.isCombust ? 'partial' : 'full',
     statusLabelHi: hasBudhaditya
       ? budha.isCombust
-        ? 'उपस्थित (बुध अस्त अवस्था)'
+        ? 'आंशिक (बुध अस्त अवस्था)'
         : 'प्रबल बुधादित्य योग उपस्थित'
       : 'अनुपस्थित',
+    statusLabelEn: hasBudhaditya ? (budha.isCombust ? 'Partial (Combust Mercury)' : 'Strong / Full') : 'Absent',
     severityOrStrengthHi: hasBudhaditya ? (budha.isCombust ? 'मध्यम' : 'प्रबल') : 'सामान्य',
+    severityOrStrengthEn: hasBudhaditya ? (budha.isCombust ? 'Moderate' : 'Strong') : 'Not Formed',
     explanationHi: hasBudhaditya
       ? `सूर्य और बुध एक साथ ${surya.rashiNameHi} राशि (${surya.house}वें भाव) में स्थित हैं। यह योग प्रखर बुद्धि, संवाद कौशल, विश्लेषण क्षमता और प्रशासनिक सफलता का सूचक है।`
       : `सूर्य (${surya.rashiNameHi}) और बुध (${budha.rashiNameHi}) अलग-अलग राशियों में हैं।`,
+    explanationEn: hasBudhaditya
+      ? `Sun and Mercury conjoin in ${RASHIS[surya.rashiIndex].nameEn} (house ${surya.house}), conferring analytical sharpness, communication skill, and administrative intelligence.${budha.isCombust ? ' Mercury is combust, slightly muting external expression until nurtured.' : ''}`
+      : `Sun (${RASHIS[surya.rashiIndex].nameEn}) and Mercury (${RASHIS[budha.rashiIndex].nameEn}) occupy different signs.`,
     remedyOrGuidanceHi: hasBudhaditya
       ? 'बौद्धिक कार्यों, लेखन, व्यापार, तकनीक या प्रशासन में आप शीघ्र निर्णय लेकर आगे बढ़ सकते हैं।'
       : 'सूर्य और बुध दोनों के अपने-अपने भावों में अलग शुभ प्रभाव मिलेंगे।',
+    remedyOrGuidanceEn: hasBudhaditya
+      ? 'Analytical roles, administration, writing, and business strategy benefit directly.'
+      : 'Sun and Mercury deliver results independently through their respective houses.',
+    involvedPlanets: ['Surya', 'Budha'],
+    involvedHouses: Array.from(new Set([surya.house, budha.house])),
+    conditionsHi: 'सूर्य और बुध एक ही राशि में हों तथा बुध अस्त न हो तो पूर्ण फल मिलता है।',
+    conditionsEn: 'Sun and Mercury in the same sign; strongest when Mercury is outside combustion.',
   });
 
   // 5. Pancha Mahapurusha Yoga
   const mahapurushaList: {
     name: string;
+    nameEn: string;
     planet: PlanetPosition;
   }[] = [
-    { name: 'रुचक राजयोग (मंगल)', planet: mangal },
-    { name: 'भद्र राजयोग (बुध)', planet: budha },
-    { name: 'हंस राजयोग (गुरु)', planet: guru },
-    { name: 'मालव्य राजयोग (शुक्र)', planet: shukra },
-    { name: 'शश राजयोग (शनि)', planet: shani },
+    { name: 'रुचक राजयोग (मंगल)', nameEn: 'Ruchaka (Mars)', planet: mangal },
+    { name: 'भद्र राजयोग (बुध)', nameEn: 'Bhadra (Mercury)', planet: budha },
+    { name: 'हंस राजयोग (गुरु)', nameEn: 'Hamsa (Jupiter)', planet: guru },
+    { name: 'मालव्य राजयोग (शुक्र)', nameEn: 'Malavya (Venus)', planet: shukra },
+    { name: 'शश राजयोग (शनि)', nameEn: 'Shasha (Saturn)', planet: shani },
   ];
 
   const activeMahapurusha = mahapurushaList.filter(
     (m) =>
       [1, 4, 7, 10].includes(m.planet.house) &&
-      ['उच्च', 'स्वराशि'].includes(m.planet.dignity)
+      ['उच्च', 'मूलत्रिकोण', 'स्वराशि'].includes(m.planet.dignity)
   );
 
   items.push({
@@ -820,24 +1247,41 @@ function analyzeYogasAndDoshas(
       activeMahapurusha.length > 0
         ? `पंच महापुरुष योग: ${activeMahapurusha.map((x) => x.name).join(', ')}`
         : 'पंच महापुरुष राजयोग',
+    titleEn:
+      activeMahapurusha.length > 0
+        ? `Panch Mahapurusha Yoga: ${activeMahapurusha.map((x) => x.nameEn).join(', ')}`
+        : 'Panch Mahapurusha Raj Yoga',
     category: 'राजयोग',
     present: activeMahapurusha.length > 0,
+    statusType: activeMahapurusha.length > 0 ? 'full' : 'absent',
     statusLabelHi:
       activeMahapurusha.length > 0 ? 'विशिष्ट राजयोग उपस्थित' : 'अनुपस्थित',
+    statusLabelEn: activeMahapurusha.length > 0 ? 'Present (Classical)' : 'Absent',
     severityOrStrengthHi: activeMahapurusha.length > 0 ? 'अत्यंत श्रेष्ठ' : 'सामान्य',
+    severityOrStrengthEn: activeMahapurusha.length > 0 ? 'Exceptional' : 'Not Formed',
     explanationHi:
       activeMahapurusha.length > 0
         ? `${activeMahapurusha
             .map((x) => `${x.planet.nameHi} (${x.planet.house}वें भाव में ${x.planet.dignity})`)
             .join(' तथा ')} केंद्र भाव में स्थित हैं। वैदिक शास्त्रों में इसे उच्च सफलता, प्रतिष्ठा और दीर्घकालीन सुख देने वाला दुर्लभ राजयोग माना गया है।`
-        : 'मंगल, बुध, गुरु, शुक्र या शनि में से कोई भी ग्रह एक साथ केंद्र भाव (1, 4, 7, 10) और अपनी स्व/उच्च राशि में नहीं है।',
+        : 'मंगल, बुध, गुरु, शुक्र या शनि में से कोई भी ग्रह एक साथ केंद्र भाव (1, 4, 7, 10) और अपनी स्व/मूलत्रिकोण/उच्च राशि में नहीं है।',
+    explanationEn:
+      activeMahapurusha.length > 0
+        ? `${activeMahapurusha.map((x) => `${x.planet.nameEn} (${DIGNITY_EN_MAP[x.planet.dignity]} in house ${x.planet.house})`).join(' and ')} form this rare classical Raj Yoga granting stature, capability, and lasting prosperity.`
+        : 'None of Mars, Mercury, Jupiter, Venus, or Saturn occupy a Kendra (1, 4, 7, 10) in exaltation, Mool Trikona, or own sign.',
     remedyOrGuidanceHi:
       activeMahapurusha.length > 0
         ? 'इस ग्रह की महादशा या अंतर्दशा में जीवन में बड़े सकारात्मक परिवर्तन व पदोन्नति के योग बनते हैं।'
         : 'अन्य केंद्र-त्रिकोण संबंधों से राजयोग व सफलता प्राप्त होती है।',
+    remedyOrGuidanceEn:
+      activeMahapurusha.length > 0
+        ? 'Major elevations often manifest during the Mahadasha or Antardasha of the Yoga-forming planet.'
+        : 'Other Kendra-Trikona linkages provide career and status growth.',
+    involvedPlanets: activeMahapurusha.map((x) => x.planet.id),
+    involvedHouses: Array.from(new Set(activeMahapurusha.map((x) => x.planet.house))),
   });
 
-  // 6. Kendra-Trikona Rajyog (Lord of Kendra & Lord of Trikona conjunct or exchanging)
+  // 6. Kendra-Trikona Rajyog (Lord of Kendra & Lord of Trikona conjunct, mutual aspect or exchange)
   const getLordOfHouse = (h: number) => {
     const signIdx = (lagnaRashiIndex + h - 1) % 12;
     return getP(RASHIS[signIdx].lordId);
@@ -845,80 +1289,234 @@ function analyzeYogasAndDoshas(
   const kendraLords = [1, 4, 7, 10].map((h) => ({ h, p: getLordOfHouse(h) }));
   const trikonaLords = [1, 5, 9].map((h) => ({ h, p: getLordOfHouse(h) }));
   const ktPairs: string[] = [];
+  const ktPairsEn: string[] = [];
+  const ktPlanets = new Set<string>();
+  const ktHouses = new Set<number>();
+
   for (const k of kendraLords) {
     for (const t of trikonaLords) {
-      if (k.p.id === t.p.id) continue; // Yogakaraka single planet handled implicitly
+      if (k.p.id === t.p.id) continue;
       if (k.p.house === t.p.house) {
         ktPairs.push(`${k.h}वें व ${t.h}वें भाव के स्वामी (${k.p.nameHi} + ${t.p.nameHi}) की ${k.p.house}वें भाव में युति`);
+        ktPairsEn.push(`Lords of H${k.h} & H${t.h} (${k.p.nameEn} + ${t.p.nameEn}) conjunct in H${k.p.house}`);
+        ktPlanets.add(k.p.id);
+        ktPlanets.add(t.p.id);
+        ktHouses.add(k.p.house);
+      } else if (
+        getAspectedHouses(k.p.id, k.p.house, rahuKetuAspects).includes(t.p.house) &&
+        getAspectedHouses(t.p.id, t.p.house, rahuKetuAspects).includes(k.p.house)
+      ) {
+        ktPairs.push(`${k.h}वें व ${t.h}वें भाव के स्वामी (${k.p.nameHi} ↔ ${t.p.nameHi}) का परस्पर दृष्टि संबंध`);
+        ktPairsEn.push(`Lords of H${k.h} & H${t.h} (${k.p.nameEn} ↔ ${t.p.nameEn}) in mutual aspect`);
+        ktPlanets.add(k.p.id);
+        ktPlanets.add(t.p.id);
+        ktHouses.add(k.p.house);
+        ktHouses.add(t.p.house);
       }
     }
   }
   const uniqueKt = Array.from(new Set(ktPairs));
+  const uniqueKtEn = Array.from(new Set(ktPairsEn));
   items.push({
     id: 'kendra-trikona-rajyog',
     titleHi: 'केंद्र-त्रिकोण राजयोग',
+    titleEn: 'Kendra-Trikona Raj Yoga',
     category: 'राजयोग',
     present: uniqueKt.length > 0,
+    statusType: uniqueKt.length > 0 ? 'full' : 'absent',
     statusLabelHi: uniqueKt.length > 0 ? 'राजयोग उपस्थित' : 'अनुपस्थित',
+    statusLabelEn: uniqueKt.length > 0 ? 'Present' : 'Absent',
     severityOrStrengthHi: uniqueKt.length > 0 ? 'शुभ राजयोग' : 'सामान्य',
+    severityOrStrengthEn: uniqueKt.length > 0 ? 'Strong Raj Yoga' : 'Not Formed',
     explanationHi:
       uniqueKt.length > 0
         ? `आपकी कुंडली में ${uniqueKt.slice(0, 2).join(' तथा ')} बन रही है। केंद्र (विष्णु स्थान) और त्रिकोण (लक्ष्मी स्थान) के स्वामियों का संबंध कार्यसिद्धि और समृद्धि लाता है।`
-        : 'केंद्र और त्रिकोण भावों के स्वामियों की सीधी युति नहीं बन रही है।',
+        : 'केंद्र और त्रिकोण भावों के स्वामियों की सीधी युति या समसप्तक दृष्टि नहीं बन रही है।',
+    explanationEn:
+      uniqueKt.length > 0
+        ? `Formed by ${uniqueKtEn.slice(0, 2).join(' and ')}, uniting angular authority with trinal fortune.`
+        : 'No direct conjunction or mutual aspect between distinct Kendra and Trikona lords.',
     remedyOrGuidanceHi:
       uniqueKt.length > 0
         ? 'इन दोनों ग्रहों की दशा-अंतर्दशा में करियर और आर्थिक उन्नति के श्रेष्ठ अवसर प्राप्त होते हैं।'
         : 'भावेशों की अपनी स्थिति और नवांश बल के अनुसार शुभ फल मिलते हैं।',
+    remedyOrGuidanceEn:
+      uniqueKt.length > 0
+        ? 'Dashas linking these two lords open major leadership and prosperity windows.'
+        : 'Individual house lords still yield results according to dignity and Navamsha.',
+    involvedPlanets: Array.from(ktPlanets),
+    involvedHouses: Array.from(ktHouses),
   });
 
-  // 7. Chandra-Mangal Yoga (Chandra + Mangal conjunct)
-  const hasChandraMangal = chandra.rashiIndex === mangal.rashiIndex;
-  if (hasChandraMangal) {
-    items.push({
-      id: 'chandra-mangal-yog',
-      titleHi: 'चंद्र-मंगल लक्ष्मी योग',
-      category: 'शुभ योग',
-      present: true,
-      statusLabelHi: 'धन योग उपस्थित',
-      severityOrStrengthHi: 'सक्रिय',
-      explanationHi: `चंद्रमा और मंगल ${chandra.house}वें भाव (${chandra.rashiNameHi}) में एक साथ स्थित हैं। यह योग व्यापारिक सूझबूझ, साहस और स्वयं के प्रयासों से धन अर्जन की क्षमता देता है।`,
-      remedyOrGuidanceHi: 'भावनाओं में बहकर जल्दबाज़ी में वित्तीय निर्णय लेने से बचें तो यह योग अत्यधिक लाभकारी रहेगा।',
-    });
-  }
+  // 7. Dhan Yoga (Wealth Combination: 2nd, 5th, 9th, 11th, 1st lords connected)
+  const wealthLords = [
+    { h: 2, p: getLordOfHouse(2) },
+    { h: 5, p: getLordOfHouse(5) },
+    { h: 9, p: getLordOfHouse(9) },
+    { h: 11, p: getLordOfHouse(11) },
+    { h: 1, p: getLordOfHouse(1) },
+  ];
+  const dhanLinksHi: string[] = [];
+  const dhanLinksEn: string[] = [];
+  const dhanPlanets = new Set<string>();
+  const dhanHouses = new Set<number>();
 
-  // 8. Guru Chandal / Grahan Check (only show clearly as awareness if present)
+  for (let i = 0; i < wealthLords.length; i++) {
+    for (let j = i + 1; j < wealthLords.length; j++) {
+      const a = wealthLords[i];
+      const b = wealthLords[j];
+      if (a.p.id === b.p.id) continue;
+      if (a.h === 1 && ![2, 11].includes(b.h)) continue;
+      if (a.p.house === b.p.house) {
+        dhanLinksHi.push(`${a.h}वें व ${b.h}वें भाव के स्वामी (${a.p.nameHi} + ${b.p.nameHi}) की ${a.p.house}वें भाव में युति`);
+        dhanLinksEn.push(`H${a.h} & H${b.h} lords (${a.p.nameEn} + ${b.p.nameEn}) conjunct in H${a.p.house}`);
+        dhanPlanets.add(a.p.id);
+        dhanPlanets.add(b.p.id);
+        dhanHouses.add(a.p.house);
+      } else if (a.p.house === b.h && b.p.house === a.h) {
+        dhanLinksHi.push(`${a.h}वें व ${b.h}वें स्वामी (${a.p.nameHi} ↔ ${b.p.nameHi}) का स्थान परिवर्तन`);
+        dhanLinksEn.push(`Mutual exchange between H${a.h} & H${b.h} lords (${a.p.nameEn} ↔ ${b.p.nameEn})`);
+        dhanPlanets.add(a.p.id);
+        dhanPlanets.add(b.p.id);
+        dhanHouses.add(a.h);
+        dhanHouses.add(b.h);
+      }
+    }
+  }
+  const hasDhanYoga = dhanLinksHi.length > 0;
+  items.push({
+    id: 'dhan-yoga',
+    titleHi: 'धन योग (संपत्ति एवं आय संयोग)',
+    titleEn: 'Dhan Yoga (Wealth Combination)',
+    category: 'शुभ योग',
+    present: hasDhanYoga,
+    statusType: hasDhanYoga ? 'full' : 'absent',
+    statusLabelHi: hasDhanYoga ? 'धन योग उपस्थित' : 'आंशिक / स्वतंत्र धन बल',
+    statusLabelEn: hasDhanYoga ? 'Present' : 'Absent (Independent)',
+    severityOrStrengthHi: dhanLinksHi.length >= 2 ? 'अत्यंत समृद्ध' : hasDhanYoga ? 'शुभ धन योग' : 'सामान्य',
+    severityOrStrengthEn: dhanLinksHi.length >= 2 ? 'Strong Wealth Alignment' : hasDhanYoga ? 'Active' : 'Moderate',
+    explanationHi: hasDhanYoga
+      ? `${dhanLinksHi.slice(0, 2).join(' तथा ')} बन रहा है। 2, 5, 9 व 11वें भाव के स्वामियों का संबंध संचित धन, निवेश और निरंतर आय को बल देता है।`
+      : `धन (2), पंचम (5), भाग्य (9) व लाभ (11) भाव के स्वामियों की सीधी युति या परिवर्तन नहीं है; आर्थिक स्थिति इन स्वामियों के व्यक्तिगत बल से चलेगी।`,
+    explanationEn: hasDhanYoga
+      ? `Formed by ${dhanLinksEn.slice(0, 2).join(' and ')}. Linking wealth (2, 11) and trinal (5, 9) lords strengthens long-term financial accumulation.`
+      : 'No direct conjunction or exchange among 2nd, 5th, 9th, and 11th lords; wealth relies on individual lord strengths and Dasha timing.',
+    remedyOrGuidanceHi: hasDhanYoga
+      ? 'अनुशासित बचत, दीर्घकालिक निवेश और संबंधित ग्रहों की दशा में वित्तीय विस्तार से श्रेष्ठ लाभ मिलेगा।'
+      : 'धनेश और लाभेश के अनुकूल समय तथा योजनाबद्ध निवेश से आर्थिक स्थिरता बढ़ती है।',
+    remedyOrGuidanceEn: hasDhanYoga
+      ? 'Long-term investing and strategic expansion during these lords’ Dashas multiply wealth.'
+      : 'Disciplined saving and alignment with 2nd/11th lord Dashas steadily build prosperity.',
+    involvedPlanets: Array.from(dhanPlanets),
+    involvedHouses: Array.from(dhanHouses),
+  });
+
+  // 8. Chandra-Mangal Yoga (Chandra + Mangal conjunct or mutual 7th aspect)
+  const hasChandraMangalConj = chandra.rashiIndex === mangal.rashiIndex;
+  const hasChandraMangalAspect = Math.abs(chandra.house - mangal.house) === 6;
+  const hasChandraMangal = hasChandraMangalConj || hasChandraMangalAspect;
+  items.push({
+    id: 'chandra-mangal-yog',
+    titleHi: 'चंद्र-मंगल लक्ष्मी योग',
+    titleEn: 'Chandra-Mangal Yoga',
+    category: 'शुभ योग',
+    present: hasChandraMangal,
+    statusType: hasChandraMangalConj ? 'full' : hasChandraMangalAspect ? 'partial' : 'absent',
+    statusLabelHi: hasChandraMangalConj
+      ? 'पूर्ण धन योग उपस्थित'
+      : hasChandraMangalAspect
+        ? 'समसप्तक चंद्र-मंगल योग'
+        : 'अनुपस्थित',
+    statusLabelEn: hasChandraMangalConj ? 'Present (Conjunction)' : hasChandraMangalAspect ? 'Partial (Mutual Aspect)' : 'Absent',
+    severityOrStrengthHi: hasChandraMangal ? 'सक्रिय' : 'सामान्य',
+    severityOrStrengthEn: hasChandraMangal ? 'Active' : 'Not Formed',
+    explanationHi: hasChandraMangalConj
+      ? `चंद्रमा और मंगल ${chandra.house}वें भाव (${chandra.rashiNameHi}) में एक साथ स्थित हैं। यह योग व्यापारिक सूझबूझ, साहस और स्वयं के प्रयासों से धन अर्जन की क्षमता देता है।`
+      : hasChandraMangalAspect
+        ? `चंद्रमा (${chandra.house}वाँ) और मंगल (${mangal.house}वाँ) परस्पर समसप्तक दृष्टि में हैं, जो उद्यमशीलता और आर्थिक सक्रियता बढ़ाता है।`
+        : `चंद्रमा और मंगल में न तो युति है और न ही परस्पर समसप्तक दृष्टि संबंध।`,
+    explanationEn: hasChandraMangalConj
+      ? `Moon and Mars conjoin in house ${chandra.house} (${RASHIS[chandra.rashiIndex].nameEn}), supporting enterprise, decisiveness, and self-earned wealth.`
+      : hasChandraMangalAspect
+        ? `Moon (H${chandra.house}) and Mars (H${mangal.house}) exchange a mutual 7th aspect, energizing financial drive.`
+        : 'Moon and Mars neither conjoin nor share a mutual 7th opposition.',
+    remedyOrGuidanceHi: hasChandraMangal
+      ? 'भावनाओं में बहकर जल्दबाज़ी में वित्तीय निर्णय लेने से बचें तो यह योग अत्यधिक लाभकारी रहेगा।'
+      : 'नियमित वित्तीय अनुशासन से चंद्र और मंगल दोनों अपने-अपने भावों में शुभ परिणाम देते हैं।',
+    remedyOrGuidanceEn: hasChandraMangal
+      ? 'Avoid impulsive emotional spending; disciplined execution turns drive into sustained gains.'
+      : 'Moon and Mars act through their individual house placements.',
+    involvedPlanets: hasChandraMangal ? ['Chandra', 'Mangal'] : [],
+    involvedHouses: hasChandraMangal ? Array.from(new Set([chandra.house, mangal.house])) : [],
+  });
+
+  // 9. Guru Chandal (awareness if present)
   const hasGuruChandal = guru.rashiIndex === rahu.rashiIndex || guru.rashiIndex === ketu.rashiIndex;
   if (hasGuruChandal) {
     items.push({
       id: 'guru-chandal-yog',
       titleHi: 'गुरु-चांडाल योग',
+      titleEn: 'Guru-Chandal Yoga',
       category: 'अन्य योग',
       present: true,
+      statusType: 'full',
       statusLabelHi: 'युति उपस्थित (सावधानी योग्य)',
+      statusLabelEn: 'Present (Conjunction)',
       severityOrStrengthHi: 'मिश्रित',
+      severityOrStrengthEn: 'Mixed / Unconventional',
       explanationHi: `गुरु और ${guru.rashiIndex === rahu.rashiIndex ? 'राहु' : 'केतु'} एक ही राशि (${guru.rashiNameHi}, ${guru.house}वाँ भाव) में स्थित हैं। यह व्यक्ति को अपरंपरागत सोच व शोध क्षमता देता है, किंतु कभी-कभी निर्णय में भ्रम या बड़े-बुजुर्गों से वैचारिक मतभेद दे सकता है।`,
+      explanationEn: `Jupiter conjoins ${guru.rashiIndex === rahu.rashiIndex ? 'Rahu' : 'Ketu'} in ${RASHIS[guru.rashiIndex].nameEn} (house ${guru.house}), encouraging unconventional thought and research while requiring ethical discernment.`,
       remedyOrGuidanceHi: 'किसी अनुभवी गुरु या मार्गदर्शक की सलाह लेकर महत्वपूर्ण निर्णय लेना और नैतिक मूल्यों पर टिके रहना अत्यंत लाभदायक है।',
+      remedyOrGuidanceEn: 'Seek wise mentorship before major commitments and stay anchored in ethical clarity.',
+      involvedPlanets: ['Guru', guru.rashiIndex === rahu.rashiIndex ? 'Rahu' : 'Ketu'],
+      involvedHouses: [guru.house],
     });
   }
 
-  // 9. Vipreet Rajyog (6/8/12 lords in 6/8/12)
+  // 10. Vipreet Rajyog (6/8/12 lords in 6/8/12 with cancellation check against weak/combust/Lagna-conjunct)
+  const lagnaLord = getLordOfHouse(1);
   const dusthanaLords = [6, 8, 12]
     .map((h) => ({ h, p: getLordOfHouse(h) }))
-    .filter((x) => [6, 8, 12].includes(x.p.house) && x.p.house !== x.h);
-  if (dusthanaLords.length > 0) {
-    items.push({
-      id: 'vipreet-rajyog',
-      titleHi: 'विपरीत राजयोग',
-      category: 'राजयोग',
-      present: true,
-      statusLabelHi: 'विपरीत राजयोग उपस्थित',
-      severityOrStrengthHi: 'चुनौती के बाद सफलता',
-      explanationHi: `${dusthanaLords
-        .map((d) => `${d.h}वें भाव के स्वामी ${d.p.nameHi} (${d.p.house}वें भाव में)`)
-        .join(', ')} स्थित हैं। यह योग शुरुआती संघर्ष के बाद अचानक बड़ी सफलता और विपरीत परिस्थितियों से उबरने की अद्भुत शक्ति देता है।`,
-      remedyOrGuidanceHi: 'कठिन समय में धैर्य न खोएँ; आपकी कुंडली में बाधाओं को अवसर में बदलने की क्षमता विद्यमान है।',
-    });
-  }
+    .filter((x) => [6, 8, 12].includes(x.p.house));
+  const strongVipreet = dusthanaLords.filter(
+    (x) => x.p.dignity !== 'नीच' && !x.p.isCombust && x.p.id !== lagnaLord.id
+  );
+  const hasVipreetRaw = dusthanaLords.length > 0;
+  const vipreetCancelled = hasVipreetRaw && strongVipreet.length === 0;
+
+  items.push({
+    id: 'vipreet-rajyog',
+    titleHi: 'विपरीत राजयोग (हर्ष/सरल/विमल)',
+    titleEn: 'Vipreet Raj Yoga (Harsha / Sarala / Vimala)',
+    category: 'राजयोग',
+    present: hasVipreetRaw,
+    cancelled: vipreetCancelled,
+    statusType: !hasVipreetRaw ? 'absent' : vipreetCancelled ? 'cancelled' : 'full',
+    statusLabelHi: !hasVipreetRaw
+      ? 'अनुपस्थित'
+      : vipreetCancelled
+        ? 'आंशिक / क्षीण विपरीत राजयोग'
+        : 'विपरीत राजयोग उपस्थित',
+    statusLabelEn: !hasVipreetRaw ? 'Absent' : vipreetCancelled ? 'Weak / Attenuated' : 'Present',
+    severityOrStrengthHi: !hasVipreetRaw ? 'सामान्य' : vipreetCancelled ? 'संघर्ष के साथ मध्यम' : 'चुनौती के बाद सफलता',
+    severityOrStrengthEn: !hasVipreetRaw ? 'Not Formed' : vipreetCancelled ? 'Moderate' : 'Rise After Adversity',
+    explanationHi: hasVipreetRaw
+      ? `${dusthanaLords
+          .map((d) => `${d.h}वें भाव के स्वामी ${d.p.nameHi} (${d.p.house}वें भाव में, ${d.p.dignity})`)
+          .join(', ')} स्थित हैं। यह योग शुरुआती संघर्ष के बाद अचानक बड़ी सफलता और विपरीत परिस्थितियों से उबरने की अद्भुत शक्ति देता है।`
+      : '6, 8 या 12वें भाव के कोई भी स्वामी त्रिक भावों (6, 8, 12) में स्थित नहीं हैं।',
+    explanationEn: hasVipreetRaw
+      ? `Dusthana lord(s) ${dusthanaLords.map((d) => `${d.p.nameEn} (H${d.h} lord in H${d.p.house})`).join(', ')} create Vipreet Raj Yoga, turning crises or competition into breakthroughs.`
+      : 'No 6th, 8th, or 12th house lord occupies houses 6, 8, or 12.',
+    remedyOrGuidanceHi: hasVipreetRaw
+      ? 'कठिन समय में धैर्य न खोएँ; आपकी कुंडली में बाधाओं को अवसर में बदलने की क्षमता विद्यमान है।'
+      : 'भावेशों की अपनी स्थिति के अनुसार नियमित और संतुलित परिणाम प्राप्त होते हैं।',
+    remedyOrGuidanceEn: hasVipreetRaw
+      ? 'Persistence during turbulent phases converts competitive hurdles into unexpected advancement.'
+      : 'Steady karma remains the key driver without extreme reversals.',
+    involvedPlanets: dusthanaLords.map((d) => d.p.id),
+    involvedHouses: Array.from(new Set(dusthanaLords.map((d) => d.p.house))),
+  });
 
   return items;
 }
@@ -1121,6 +1719,7 @@ export interface RawEphemerisBody {
   id: GrahaId;
   lon: number;
   speed: number;
+  declinationDeg?: number;
 }
 
 function getFunctionalNature(
@@ -1173,6 +1772,11 @@ export function buildKundliFromEphemeris(params: {
   details: BirthDetails;
   birthUtc: Date;
   julianDayUT: number;
+  julianDayTT?: number;
+  ephemerisPrecision?: 'SWIEPH' | 'MOSEPH';
+  dstStatus?: DstStatus;
+  timezoneOffsetMinutes?: number;
+  calculationAudit?: CalculationAuditInfo;
   ayanamsaDeg: number;
   ascSiderealLon: number;
   midheavenLon?: number;
@@ -1185,6 +1789,11 @@ export function buildKundliFromEphemeris(params: {
     details,
     birthUtc,
     julianDayUT,
+    julianDayTT,
+    ephemerisPrecision,
+    dstStatus,
+    timezoneOffsetMinutes,
+    calculationAudit,
     ayanamsaDeg,
     ascSiderealLon: rawAscLon,
     midheavenLon: rawMcLon,
@@ -1198,7 +1807,11 @@ export function buildKundliFromEphemeris(params: {
     ayanamsa: 'LAHIRI',
     nodeType: 'MEAN',
     houseSystem: 'W',
+    dashaYearConvention: '365.2425',
+    rahuKetuAspects: 'parashari_5_7_9',
   };
+  const rahuKetuAspects: RahuKetuAspectTradition =
+    effectiveSettings.rahuKetuAspects ?? 'parashari_5_7_9';
 
   const ascSiderealLon = normalizeDeg(rawAscLon);
   const ascRashiIndex = Math.floor(ascSiderealLon / 30);
@@ -1266,6 +1879,8 @@ export function buildKundliFromEphemeris(params: {
     const rashiMeta = RASHIS[rashiIndex];
     const nakMeta = NAKSHATRAS[nakIdx];
     const lordshipHouses = lordshipMap.get(id) ?? [];
+    const { dignity, isMoolTrikona } = evaluateDignity(id, rashiIndex, degInSign);
+    const functionalNature = getFunctionalNature(id, lordshipHouses);
 
     return {
       id,
@@ -1275,36 +1890,81 @@ export function buildKundliFromEphemeris(params: {
       longitude: lon,
       rashiIndex,
       rashiNameHi: rashiMeta.nameHi,
+      rashiNameEn: rashiMeta.nameEn,
+      rashiLordId: rashiMeta.lordId,
       rashiLordHi: rashiMeta.lordHi,
+      rashiLordEn: GRAHA_META[rashiMeta.lordId].nameEn,
       degreeInSign: degInSign,
       degreeFormatted: formatDegMinSec(degInSign),
       nakshatraIndex: nakIdx,
       nakshatraNameHi: nakMeta.nameHi,
+      nakshatraNameEn: nakMeta.nameEn,
+      nakshatraLordId: nakMeta.lordId,
       nakshatraLordHi: nakMeta.lordHi,
+      nakshatraLordEn: nakMeta.lordEn,
       pada,
       house,
       bhavaChalitHouse,
       navamsaRashiIndex,
       navamsaRashiNameHi: RASHIS[navamsaRashiIndex].nameHi,
+      navamsaRashiNameEn: RASHIS[navamsaRashiIndex].nameEn,
       navamsaHouse,
       isRetrograde,
       isCombust,
-      dignity: getDignity(id, rashiIndex),
+      isMoolTrikona,
+      dignity,
+      dignityEn: DIGNITY_EN_MAP[dignity],
       nature: meta.nature,
-      functionalNature: getFunctionalNature(id, lordshipHouses),
+      functionalNature,
+      functionalNatureEn: FUNCTIONAL_NATURE_EN_MAP[functionalNature],
       lordshipHouses,
-      aspectsToHouses: getAspectedHouses(id, house),
+      aspectsToHouses: getAspectedHouses(id, house, rahuKetuAspects),
       conjunctions: [],
+      conjunctionIds: [],
+      aspectsFromPlanets: [],
+      mutualAspectsWith: [],
       speedDegPerDay: Number(speed.toFixed(4)),
     };
   });
 
-  const planets: PlanetPosition[] = basePlanets.map((p) => ({
-    ...p,
-    conjunctions: basePlanets
-      .filter((other) => other.id !== p.id && other.rashiIndex === p.rashiIndex)
-      .map((other) => other.nameHi),
-  }));
+  const isNaturalMalefic = (id: GrahaId) => ['Surya', 'Mangal', 'Shani', 'Rahu', 'Ketu'].includes(id);
+
+  const planets: PlanetPosition[] = basePlanets.map((p) => {
+    const conjunctOthers = basePlanets.filter(
+      (other) => other.id !== p.id && other.rashiIndex === p.rashiIndex
+    );
+    const aspectsFromPlanets = basePlanets
+      .filter((other) => other.id !== p.id && other.aspectsToHouses.includes(p.house))
+      .map((other) => other.id);
+    const mutualAspectsWith = basePlanets
+      .filter(
+        (other) =>
+          other.id !== p.id &&
+          p.aspectsToHouses.includes(other.house) &&
+          other.aspectsToHouses.includes(p.house)
+      )
+      .map((other) => other.id);
+    const maleficTouchCount =
+      conjunctOthers.filter((o) => isNaturalMalefic(o.id)).length +
+      aspectsFromPlanets.filter((aid) => isNaturalMalefic(aid)).length;
+
+    return {
+      ...p,
+      conjunctions: conjunctOthers.map((other) => other.nameHi),
+      conjunctionIds: conjunctOthers.map((other) => other.id),
+      aspectsFromPlanets,
+      mutualAspectsWith,
+      avasthas: computePlanetaryAvasthas({
+        id: p.id,
+        rashiIndex: p.rashiIndex,
+        degInSign: p.degreeInSign,
+        dignity: p.dignity,
+        isCombust: p.isCombust,
+        isRetrograde: p.isRetrograde,
+        maleficTouchCount,
+      }),
+    };
+  });
 
   const moon = planets.find((p) => p.id === 'Chandra')!;
   const moonNak = NAKSHATRAS[moon.nakshatraIndex];
@@ -1507,16 +2167,19 @@ function calculateAshtakvarga(
 }
 
   const now = new Date();
-  const houses = buildHouseAnalyses(ascRashiIndex, planets, bhavaCusps);
+  const daysPerYear = resolveDashaDaysPerYear(effectiveSettings.dashaYearConvention);
+  const houses = buildHouseAnalyses(ascRashiIndex, planets, bhavaCusps, rahuKetuAspects);
   const ashtakvarga = calculateAshtakvarga(ascRashiIndex, planets);
-  const { mahadashas: rawMahadashas, currentMahadasha: rawCurrentMd, currentAntardasha } =
-    calculateVimshottariDasha(moon.longitude, birthUtc, now);
-  const mahadashas = attachPratyantardasha(rawMahadashas, now);
+  const { mahadashas: rawMahadashas, currentMahadasha: rawCurrentMd, currentAntardasha: rawCurrentAd } =
+    calculateVimshottariDasha(moon.longitude, birthUtc, now, daysPerYear);
+  const mahadashas = attachPratyantardasha(rawMahadashas, now, daysPerYear);
   const currentMahadasha = rawCurrentMd
     ? mahadashas.find((m) => m.startDate === rawCurrentMd.startDate && m.lordId === rawCurrentMd.lordId) ?? rawCurrentMd
     : null;
+  const currentAntardasha =
+    currentMahadasha?.antardashas.find((a) => a.isCurrent) ?? rawCurrentAd;
 
-  const baseYogas = analyzeYogasAndDoshas(ascRashiIndex, planets);
+  const baseYogas = analyzeYogasAndDoshas(ascRashiIndex, planets, rahuKetuAspects);
   const yogasAndDoshas = computeExpandedYogasAndDoshas(baseYogas, ascendant, planets, houses);
   const lifeAreas = buildLifeAreasAnalysis(
     ascendant,
@@ -1525,8 +2188,18 @@ function calculateAshtakvarga(
     yogasAndDoshas
   );
 
+  const declinationsById: Partial<Record<GrahaId, number>> = {};
+  for (const rb of rawBodies) {
+    if (typeof rb.declinationDeg === 'number') {
+      declinationsById[rb.id] = rb.declinationDeg;
+    }
+  }
+
   const divisionalCharts = computeAllDivisionalCharts(ascendant, planets);
-  const specialCharts = computeSpecialCharts(ascendant, planets, houses);
+  const specialCharts = computeSpecialCharts(ascendant, planets, houses, {
+    declinationsById,
+    rahuKetuAspects,
+  });
   const multiDasha = computeMultiDashas(ascendant, planets, birthUtc, now);
 
   const baseResult: KundliResult = {
@@ -1534,7 +2207,11 @@ function calculateAshtakvarga(
     calculationSettings: effectiveSettings,
     engineName,
     utcTimestampIso: birthUtc.toISOString(),
-    julianDay: Number(julianDayUT.toFixed(5)),
+    julianDay: Number(julianDayUT.toFixed(6)),
+    julianDayTT: julianDayTT !== undefined ? Number(julianDayTT.toFixed(6)) : undefined,
+    ephemerisPrecision,
+    dstStatus,
+    timezoneOffsetMinutes,
     ayanamsaName: AYANAMSA_LABELS[effectiveSettings.ayanamsa]?.hi ?? 'लाहिड़ी (चित्रपक्ष)',
     ayanamsaFormatted: formatDegMinSec(ayanamsaDeg),
     ascendant,
@@ -1557,6 +2234,7 @@ function calculateAshtakvarga(
     divisionalCharts,
     specialCharts,
     multiDasha,
+    calculationAudit,
   };
 
   baseResult.lifeBook = buildLifePredictionBook(baseResult);

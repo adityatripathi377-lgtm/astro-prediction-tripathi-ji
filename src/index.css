@@ -7,16 +7,16 @@
     --font-sans: 'Noto Sans Devanagari', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-    --ak-bg: #080808;
-    --ak-bg-secondary: #101010;
-    --ak-card: #171717;
-    --ak-card-elevated: #202020;
+    --ak-bg: #070709;
+    --ak-bg-secondary: #101014;
+    --ak-card: #151519;
+    --ak-card-elevated: #1D1D23;
     --ak-gold: #C6A15B;
     --ak-gold-champagne: #E8D19A;
     --ak-bronze: #80602F;
     --ak-text: #F8F5EC;
     --ak-muted: #B7B0A3;
-    --ak-border: rgba(128, 96, 47, 0.58);
+    --ak-border: rgba(198, 161, 91, 0.32);
   }
 
   html[data-theme="dark"] {
@@ -52,19 +52,28 @@
     color: var(--ak-text);
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    overflow-x: clip;
+  }
+
+  @media (max-width: 1023px) {
+    html {
+      scroll-padding-bottom: 5.5rem;
+    }
   }
 
   body {
     background-color: var(--ak-bg);
     background-image:
-      radial-gradient(ellipse 75% 42% at 50% -8%, rgba(198, 161, 91, 0.14), transparent 70%),
-      radial-gradient(ellipse 55% 38% at 88% 16%, rgba(88, 28, 60, 0.18), transparent 68%),
-      radial-gradient(circle at 12% 82%, rgba(36, 26, 78, 0.16), transparent 60%);
+      radial-gradient(ellipse 75% 42% at 50% -8%, rgba(198, 161, 91, 0.12), transparent 70%),
+      radial-gradient(ellipse 55% 38% at 88% 16%, rgba(88, 28, 60, 0.12), transparent 68%),
+      radial-gradient(circle at 12% 82%, rgba(36, 26, 78, 0.12), transparent 60%);
     color: var(--ak-text);
     min-height: 100vh;
     min-height: 100dvh;
-    overflow-x: hidden;
+    overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
   }
 
   button, a, [role="button"], select, summary {
@@ -94,6 +103,14 @@
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .tabular-nums {
@@ -241,5 +258,10 @@ html[data-animations="off"] .animate-sound-bar {
   }
   .no-print {
     display: none !important;
+  }
+  .report-print-page {
+    page-break-after: always;
+    break-after: page;
+    box-shadow: none !important;
   }
 }

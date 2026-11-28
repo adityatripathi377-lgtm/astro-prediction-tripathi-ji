@@ -6,6 +6,7 @@ import {
   LEARN_CATEGORY_LABELS,
   type LearnEntry,
 } from '../data/learnAstrologyData';
+import { AstrologerConsultStrip } from './AstrologerConsultStrip';
 
 interface LearnAstrologySectionProps {
   language?: 'hi-IN' | 'en-IN';
@@ -147,6 +148,12 @@ export const LearnAstrologySection: React.FC<LearnAstrologySectionProps> = ({
           ))}
         </div>
       )}
+
+      <AstrologerConsultStrip
+        variant="obsidian"
+        language={language}
+        contextTopic={isEn ? 'Learn Vedic Astrology' : 'ज्योतिष शिक्षा एवं परामर्श'}
+      />
     </section>
   );
 };

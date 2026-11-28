@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { KundliChartSVG, type ChartStyle } from './KundliChartSVG';
 import { SudarshanChakraSVG } from './SudarshanChakraSVG';
 import { RASHIS } from '../lib/vedicEngine';
-import type { KundliResult } from '../types/kundli';
+import type { GrahaId, KundliResult } from '../types/kundli';
 
 interface SpecialChartsSectionProps {
   kundli: KundliResult;
   defaultChartStyle?: ChartStyle;
   defaultPaperTheme?: 'parchment' | 'cosmic';
   language?: 'hi-IN' | 'en-IN';
+  onSelectPlanet?: (planetId: GrahaId) => void;
 }
 
 export const SpecialChartsSection: React.FC<SpecialChartsSectionProps> = ({
@@ -16,9 +17,11 @@ export const SpecialChartsSection: React.FC<SpecialChartsSectionProps> = ({
   defaultChartStyle = 'north',
   defaultPaperTheme = 'parchment',
   language = 'hi-IN',
+  onSelectPlanet,
 }) => {
   const isEn = language.startsWith('en');
   const special = kundli.specialCharts;
+  const rkRule = kundli.calculationSettings.rahuKetuAspects ?? 'parashari_5_7_9';
   const [subTab, setSubTab] = useState<'sudarshan' | 'lagnas' | 'shadbala' | 'jaimini'>('sudarshan');
   const [chartStyle, setChartStyle] = useState<ChartStyle>(defaultChartStyle);
   const [paperTheme, setPaperTheme] = useState<'parchment' | 'cosmic'>(defaultPaperTheme);
@@ -163,6 +166,8 @@ export const SpecialChartsSection: React.FC<SpecialChartsSectionProps> = ({
                   division={item.div}
                   lagnaRashiIndex={item.lagna}
                   planets={kundli.planets}
+                  language={language}
+                  onSelectPlanet={onSelectPlanet}
                   compact
                   theme={svgTheme}
                 />
@@ -176,38 +181,70 @@ export const SpecialChartsSection: React.FC<SpecialChartsSectionProps> = ({
       {subTab === 'shadbala' && (
         <div className="space-y-6">
           <div className="obsidian-card rounded-2xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-[var(--ak-border)]">
+            <div className="px-5 py-4 border-b border-[var(--ak-border)] space-y-2">
               <h3 className="text-lg font-bold text-[var(--ak-gold-champagne)]">
                 {isEn
                   ? 'Shadbala — Six-Fold Planetary Strength (Virupas & Rupas)'
                   : 'षड्बल तालिका (Sthana, Dig, Kala, Chesta, Naisargika, Drik Bala)'}
               </h3>
-              <p className="text-xs text-[var(--ak-muted)] mt-0.5">
+              <p className="text-xs text-[var(--ak-muted)]">
                 {isEn
-                  ? 'Planets exceeding 100% strength ratio fulfill natal yogas strongly.'
-                  : '1.00 या अधिक अनुपात वाले ग्रह अपनी दशा में प्रबल और स्थायी फल देने में सक्षम होते हैं।'}
+                  ? 'Planets exceeding 1.00x strength ratio fulfill natal yogas strongly. Click any planet row for full 8-tab analysis.'
+                  : '1.00 या अधिक अनुपात वाले ग्रह अपनी दशा में प्रबल व स्थायी फल देने में सक्षम होते हैं। गहन विश्लेषण हेतु किसी भी पंक्ति पर क्लिक करें।'}
               </p>
+              <div className="flex flex-wrap gap-2 text-[11px] text-[var(--ak-muted)]">
+                <span>
+                  <strong className="text-[var(--ak-gold)]">Sthana:</strong>{' '}
+                  {isEn ? 'Sign/Varga position' : 'राशि/उच्च/वर्ग बल'}
+                </span>
+                <span>·</span>
+                <span>
+                  <strong className="text-[var(--ak-gold)]">Dig:</strong>{' '}
+                  {isEn ? 'Directional power' : 'दिशा बल'}
+                </span>
+                <span>·</span>
+                <span>
+                  <strong className="text-[var(--ak-gold)]">Kala:</strong>{' '}
+                  {isEn ? 'Time/Day-Night' : 'दिन/रात्रि व काल बल'}
+                </span>
+                <span>·</span>
+                <span>
+                  <strong className="text-[var(--ak-gold)]">Chesta:</strong>{' '}
+                  {isEn ? 'Motional/Retro' : 'गति/वक्री बल'}
+                </span>
+                <span>·</span>
+                <span>
+                  <strong className="text-[var(--ak-gold)]">Drik:</strong>{' '}
+                  {isEn ? 'Aspect strength' : 'दृष्टि बल'}
+                </span>
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs sm:text-sm tabular-nums min-w-[780px]">
                 <thead>
                   <tr className="bg-[var(--ak-bg-secondary)] border-b border-[var(--ak-border)] text-[var(--ak-muted)]">
                     <th className="py-3 px-4">{isEn ? 'Planet' : 'ग्रह'}</th>
-                    <th className="py-3 px-3 text-right">स्थान</th>
-                    <th className="py-3 px-3 text-right">दिग्</th>
-                    <th className="py-3 px-3 text-right">काल</th>
-                    <th className="py-3 px-3 text-right">चेष्टा</th>
-                    <th className="py-3 px-3 text-right">नैसर्गिक</th>
-                    <th className="py-3 px-3 text-right">दृक्</th>
-                    <th className="py-3 px-3 text-right">कुल रूपा</th>
-                    <th className="py-3 px-3 text-right">इष्ट / कष्ट</th>
+                    <th className="py-3 px-3 text-right">{isEn ? 'Sthana' : 'स्थान'}</th>
+                    <th className="py-3 px-3 text-right">{isEn ? 'Dig' : 'दिग्'}</th>
+                    <th className="py-3 px-3 text-right">{isEn ? 'Kala' : 'काल'}</th>
+                    <th className="py-3 px-3 text-right">{isEn ? 'Chesta' : 'चेष्टा'}</th>
+                    <th className="py-3 px-3 text-right">{isEn ? 'Naisargika' : 'नैसर्गिक'}</th>
+                    <th className="py-3 px-3 text-right">{isEn ? 'Drik' : 'दृक्'}</th>
+                    <th className="py-3 px-3 text-right">{isEn ? 'Total / Req Rupas' : 'कुल रूपा'}</th>
+                    <th className="py-3 px-3 text-right">{isEn ? 'Ishta / Kashta' : 'इष्ट / कष्ट'}</th>
                     <th className="py-3 px-4">{isEn ? 'Status' : 'स्थिति'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--ak-border)]">
                   {special.shadbala.map((row) => (
-                    <tr key={row.planetId} className="hover:bg-[var(--ak-bg-secondary)]/60">
-                      <td className="py-3 px-4 font-bold text-[var(--ak-text)]">
+                    <tr
+                      key={row.planetId}
+                      onClick={() => onSelectPlanet?.(row.planetId)}
+                      className={`hover:bg-[var(--ak-bg-secondary)]/60 ${
+                        onSelectPlanet ? 'cursor-pointer' : ''
+                      }`}
+                    >
+                      <td className="py-3 px-4 font-bold text-[var(--ak-gold-champagne)]">
                         {isEn ? row.planetNameEn : row.planetNameHi}
                       </td>
                       <td className="py-3 px-3 text-right font-mono-tabular">{row.sthanaBala}</td>
@@ -223,7 +260,7 @@ export const SpecialChartsSection: React.FC<SpecialChartsSectionProps> = ({
                         {row.ishtaPhala} / {row.kashtaPhala}
                       </td>
                       <td className="py-3 px-4 font-semibold text-[var(--ak-gold)]">
-                        {row.statusHi}
+                        {isEn ? `${row.strengthRatio}x` : row.statusHi}
                       </td>
                     </tr>
                   ))}
@@ -241,17 +278,17 @@ export const SpecialChartsSection: React.FC<SpecialChartsSectionProps> = ({
                 <div key={b.houseNumber} className="obsidian-surface-sub rounded-xl p-3.5">
                   <div className="flex items-center justify-between text-xs text-[var(--ak-muted)]">
                     <span>
-                      भाव {b.houseNumber} · {b.signNameHi}
+                      {isEn ? `H${b.houseNumber} · ${RASHIS[kundli.houses[b.houseNumber - 1]?.signIndex ?? 0].nameEn}` : `भाव ${b.houseNumber} · ${b.signNameHi}`}
                     </span>
                     <span className="font-mono-tabular font-bold text-[var(--ak-gold)]">
                       #{b.rank}
                     </span>
                   </div>
                   <div className="mt-1 text-base font-bold font-mono-tabular text-[var(--ak-text)]">
-                    {b.totalRupas} रूपा
+                    {b.totalRupas} {isEn ? 'Rupas' : 'रूपा'}
                   </div>
                   <div className="text-[11px] text-[var(--ak-muted)] truncate mt-0.5">
-                    {b.bhavaNameHi}
+                    {isEn ? (kundli.houses[b.houseNumber - 1]?.bhavaNameEn ?? b.bhavaNameHi) : b.bhavaNameHi}
                   </div>
                 </div>
               ))}
@@ -301,7 +338,12 @@ export const SpecialChartsSection: React.FC<SpecialChartsSectionProps> = ({
               </div>
               <div className="divide-y divide-[var(--ak-border)] text-xs sm:text-sm">
                 {special.jaiminiKarakas.map((jk) => (
-                  <div key={jk.karakaCode} className="px-5 py-3 flex items-center justify-between gap-2">
+                  <button
+                    key={jk.karakaCode}
+                    type="button"
+                    onClick={() => onSelectPlanet?.(jk.planetId)}
+                    className="w-full text-left px-5 py-3 flex items-center justify-between gap-2 hover:bg-[var(--ak-bg-secondary)]/60 cursor-pointer"
+                  >
                     <div>
                       <span className="font-mono-tabular font-bold text-[var(--ak-gold)] mr-2">
                         {jk.karakaCode}
@@ -312,35 +354,58 @@ export const SpecialChartsSection: React.FC<SpecialChartsSectionProps> = ({
                     </div>
                     <div className="text-right tabular-nums">
                       <span className="font-bold text-[var(--ak-gold-champagne)]">
-                        {jk.planetNameHi}
+                        {isEn ? jk.planetId : jk.planetNameHi}
                       </span>
                       <span className="text-[var(--ak-muted)] ml-2">
                         {jk.signNameHi} ({jk.degreeFormatted})
                       </span>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
 
             {/* Graha Drishti Matrix */}
             <div className="obsidian-card rounded-2xl overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-[var(--ak-border)] font-bold text-base text-[var(--ak-gold-champagne)]">
-                {isEn ? 'Planetary Aspects (Graha Drishti)' : 'ग्रह दृष्टि संबंध तालिका'}
+              <div className="px-5 py-3.5 border-b border-[var(--ak-border)] flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-base text-[var(--ak-gold-champagne)]">
+                  {isEn ? 'Planetary Aspects (Graha Drishti)' : 'ग्रह दृष्टि संबंध तालिका'}
+                </span>
+                <span className="text-[11px] font-medium text-[var(--ak-gold)]">
+                  {rkRule === 'seventh_only'
+                    ? isEn
+                      ? 'Rahu/Ketu: 7th-only'
+                      : 'राहु-केतु: केवल 7वीं दृष्टि'
+                    : isEn
+                      ? 'Rahu/Ketu: Parashari 5/7/9'
+                      : 'राहु-केतु: पराशरी 5/7/9'}
+                </span>
               </div>
               <div className="divide-y divide-[var(--ak-border)] text-xs sm:text-sm">
                 {special.grahaDrishtiMatrix.map((row) => (
-                  <div key={row.fromId} className="px-5 py-3 space-y-1">
+                  <button
+                    key={row.fromId}
+                    type="button"
+                    onClick={() => onSelectPlanet?.(row.fromId)}
+                    className="w-full text-left px-5 py-3 space-y-1 hover:bg-[var(--ak-bg-secondary)]/60 cursor-pointer"
+                  >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-[var(--ak-text)]">{row.fromNameHi}</span>
+                      <span className="font-bold text-[var(--ak-gold-champagne)]">
+                        {isEn ? row.fromId : row.fromNameHi}
+                      </span>
                       <span className="font-mono-tabular text-xs text-[var(--ak-gold)]">
-                        दृष्टि भाव: {row.aspectedHouses.join(', ')}
+                        {isEn ? 'Aspects Houses:' : 'दृष्टि भाव:'} {row.aspectedHouses.join(', ')}
                       </span>
                     </div>
                     <div className="text-xs text-[var(--ak-muted)]">
-                      प्रभावित ग्रह: {row.aspectedPlanets.length > 0 ? row.aspectedPlanets.join(', ') : 'कोई अन्य ग्रह नहीं'}
+                      {isEn ? 'Aspected Planets:' : 'प्रभावित ग्रह:'}{' '}
+                      {row.aspectedPlanets.length > 0
+                        ? row.aspectedPlanets.join(', ')
+                        : isEn
+                          ? 'None'
+                          : 'कोई अन्य ग्रह नहीं'}
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>

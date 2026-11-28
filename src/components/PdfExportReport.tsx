@@ -425,9 +425,14 @@ export const PdfExportReport: React.FC<PdfExportReportProps> = ({
           )}
         </div>
 
-        <div className="pt-3 border-t border-[#D6C3A0] flex items-center justify-between text-[11px] text-[#5C5349]">
-          <span>Apni Kundli — सटीक वैदिक जन्म कुंडली · {kundli.engineName}</span>
-          <span>Developer: Aditya Tripathi</span>
+        <div className="pt-3 border-t border-[#D6C3A0] flex flex-col gap-1 text-[11px] text-[#5C5349]">
+          <div className="flex items-center justify-between">
+            <span>Apni Kundli — सटीक वैदिक जन्म कुंडली · {kundli.engineName}</span>
+            <span className="font-semibold text-[#1A1714]">WhatsApp परामर्श उपलब्ध</span>
+          </div>
+          <div className="text-[10.5px] font-semibold text-[#4E3510]">
+            परामर्श: Astrologer Shiv Shankar Tiwari Ji (9891199085, 8800619065) · Astrologer Aditya Tripathi (9711269596)
+          </div>
         </div>
       </div>
     </div>

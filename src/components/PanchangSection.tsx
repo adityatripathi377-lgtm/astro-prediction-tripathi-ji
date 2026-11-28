@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, Clock, MapPin, RefreshCw, Sun, Sunrise, Sunset } from 'lucide-react';
+import { Calendar, Clock, MapPin, Moon, RefreshCw, Sun, Sunrise, Sunset } from 'lucide-react';
 import { CURATED_CITIES } from '../data/indianCities';
 import { calculatePanchang } from '../lib/panchangEngine';
 import { fetchWithTimeout } from '../lib/httpClient';
@@ -79,12 +79,12 @@ export const PanchangSection: React.FC<PanchangSectionProps> = ({
       <div className="pb-4 border-b border-[var(--ak-border)] flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <h2 className="text-2xl font-display font-bold text-[var(--ak-text)]">
-            {isEn ? 'Vedic Panchang & Muhurat' : 'दैनिक व जन्म वैदिक पंचांग'}
+            {isEn ? 'Complete Daily & Birth Vedic Panchang' : 'संपूर्ण दैनिक व जन्म वैदिक पंचांग'}
           </h2>
           <p className="text-sm text-[var(--ak-muted)] mt-1">
             {isEn
-              ? 'Swiss Ephemeris Tithi, Nakshatra, Yoga, Karana, Sunrise/Sunset & Rahu Kaal for birth or current location.'
-              : 'चयनित स्थान के सूर्योदय-सूर्यास्त, तिथि, नक्षत्र, योग, करण, राहुकाल एवं अभिजीत मुहूर्त की वास्तविक खगोलीय गणना।'}
+              ? 'Swiss Ephemeris Tithi, Nakshatra, Yoga, Karana, Sunrise/Sunset, Moonrise/Moonset, Brahma Muhurta, Varjyam, Panchak, Bhadra & Rahu Kaal.'
+              : 'चयनित स्थान के सूर्योदय-सूर्यास्त, चंद्रोदय-चंद्रास्त, तिथि, नक्षत्र, योग, करण, ब्रह्म मुहूर्त, वर्ज्यम्, पंचक, भद्रा एवं राहुकाल की सटीक गणना।'}
           </p>
         </div>
 
@@ -161,7 +161,7 @@ export const PanchangSection: React.FC<PanchangSectionProps> = ({
                 {kundli.birthDetails.city.nameHi} ({kundli.birthDetails.city.stateOrCountry})
               </option>
             )}
-            {CURATED_CITIES.slice(0, 40).map((c) => (
+            {CURATED_CITIES.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.nameHi} ({c.nameEn}) — {c.stateOrCountry}
               </option>
@@ -170,7 +170,6 @@ export const PanchangSection: React.FC<PanchangSectionProps> = ({
         </div>
       </div>
 
-      {/* Loading State */}
       {isLoading && !report && (
         <div className="obsidian-card rounded-2xl p-8 flex items-center justify-center gap-3 text-sm text-[var(--ak-muted)]">
           <RefreshCw className="w-4 h-4 animate-spin text-[var(--ak-gold)]" />
@@ -178,17 +177,18 @@ export const PanchangSection: React.FC<PanchangSectionProps> = ({
         </div>
       )}
 
-      {/* Panchang Output */}
       {report && (
         <div className="space-y-5">
           {/* Primary Five Angas Grid */}
           <div className="obsidian-card rounded-2xl p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[var(--ak-border)]">
-              <div className="text-sm font-semibold text-[var(--ak-gold-champagne)]">
+              <div className="text-sm font-semibold text-[var(--ak-gold-champagne)] tabular-nums">
                 {report.locationNameHi} · {report.dateIso} · {isEn ? report.varaEn : report.varaHi}
+                {report.hinduMonthHi ? ` · ${isEn ? report.hinduMonthEn : report.hinduMonthHi}` : ''}
+                {report.vikramSamvat ? ` · संवत् ${report.vikramSamvat}` : ''}
               </div>
               <div className="text-xs text-[var(--ak-muted)] tabular-nums">
-                {isEn ? 'Timezone:' : 'टाइमज़ोन:'} {report.timezone}
+                {report.timezone} {report.calculationSource ? `· ${report.calculationSource}` : ''}
               </div>
             </div>
 
@@ -201,7 +201,7 @@ export const PanchangSection: React.FC<PanchangSectionProps> = ({
                   {isEn ? report.tithiNameEn : report.tithiNameHi}
                 </div>
                 <div className="mt-1 text-xs text-[var(--ak-muted)] tabular-nums">
-                  {report.pakshaHi} · {report.tithiPercentElapsed}% पूर्ण
+                  {report.pakshaHi} · {report.tithiEndTimeLocal ? `${report.tithiEndTimeLocal} तक` : `${report.tithiPercentElapsed}%`}
                 </div>
               </div>
 
@@ -210,10 +210,10 @@ export const PanchangSection: React.FC<PanchangSectionProps> = ({
                   {isEn ? 'Nakshatra' : 'नक्षत्र व चरण'}
                 </div>
                 <div className="mt-1 text-lg font-bold text-[var(--ak-text)]">
-                  {report.nakshatraNameHi}
+                  {isEn ? report.nakshatraNameEn || report.nakshatraNameHi : report.nakshatraNameHi}
                 </div>
                 <div className="mt-1 text-xs text-[var(--ak-muted)] tabular-nums">
-                  चरण {report.nakshatraPada} · स्वामी {report.nakshatraLordHi}
+                  चरण {report.nakshatraPada} · {report.nakshatraEndTimeLocal ? `${report.nakshatraEndTimeLocal} तक` : report.nakshatraLordHi}
                 </div>
               </div>
 
@@ -224,8 +224,8 @@ export const PanchangSection: React.FC<PanchangSectionProps> = ({
                 <div className="mt-1 text-lg font-bold text-[var(--ak-text)]">
                   {isEn ? report.yogaNameEn : report.yogaNameHi}
                 </div>
-                <div className="mt-1 text-xs text-[var(--ak-muted)]">
-                  सूर्य-चंद्र योग
+                <div className="mt-1 text-xs text-[var(--ak-muted)] tabular-nums">
+                  {report.yogaEndTimeLocal ? `${report.yogaEndTimeLocal} तक` : 'सूर्य-चंद्र योग'}
                 </div>
               </div>
 
@@ -236,8 +236,8 @@ export const PanchangSection: React.FC<PanchangSectionProps> = ({
                 <div className="mt-1 text-lg font-bold text-[var(--ak-text)]">
                   {isEn ? report.karanaNameEn : report.karanaNameHi}
                 </div>
-                <div className="mt-1 text-xs text-[var(--ak-muted)]">
-                  अर्ध-तिथि काल
+                <div className="mt-1 text-xs text-[var(--ak-muted)] tabular-nums">
+                  {report.karanaEndTimeLocal ? `${report.karanaEndTimeLocal} तक` : 'अर्ध-तिथि काल'}
                 </div>
               </div>
 
@@ -250,86 +250,111 @@ export const PanchangSection: React.FC<PanchangSectionProps> = ({
                 </div>
                 <div className="mt-1 text-xs text-[var(--ak-muted)]">
                   सूर्य: {report.sunRashiHi}
+                  {report.rituHi ? ` · ${report.rituHi}` : ''}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Sunrise/Sunset & Rahu Kaal / Muhurat Grid */}
+          {/* Sunrise/Sunset/Moonrise/Moonset & Muhurat/Kaal Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="obsidian-card rounded-2xl p-5 sm:p-6 space-y-4">
               <h3 className="text-base font-bold text-[var(--ak-text)] flex items-center gap-2">
                 <Sun className="w-4 h-4 text-[var(--ak-gold)]" />
-                <span>{isEn ? 'Sunrise, Sunset & Abhijit Muhurat' : 'सूर्योदय, सूर्यास्त एवं शुभ मुहूर्त'}</span>
+                <span>{isEn ? 'Sun & Moon Timings & Auspicious Muhurat' : 'सूर्य-चंद्र समय एवं शुभ मुहूर्त'}</span>
               </h3>
               <div className="grid grid-cols-2 gap-3 text-sm tabular-nums">
-                <div className="obsidian-surface-sub rounded-xl p-3.5">
+                <div className="obsidian-surface-sub rounded-xl p-3">
                   <div className="flex items-center gap-1.5 text-xs text-[var(--ak-muted)]">
                     <Sunrise className="w-3.5 h-3.5 text-[var(--ak-gold)]" />
                     <span>{isEn ? 'Sunrise' : 'सूर्योदय'}</span>
                   </div>
                   <div className="mt-1 font-bold text-[var(--ak-text)]">{report.sunriseLocal}</div>
                 </div>
-                <div className="obsidian-surface-sub rounded-xl p-3.5">
+                <div className="obsidian-surface-sub rounded-xl p-3">
                   <div className="flex items-center gap-1.5 text-xs text-[var(--ak-muted)]">
                     <Sunset className="w-3.5 h-3.5 text-[var(--ak-gold)]" />
                     <span>{isEn ? 'Sunset' : 'सूर्यास्त'}</span>
                   </div>
                   <div className="mt-1 font-bold text-[var(--ak-text)]">{report.sunsetLocal}</div>
                 </div>
-              </div>
-              <div className="obsidian-surface-sub rounded-xl p-3.5 flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-xs font-semibold text-emerald-400">
-                    {isEn ? 'Abhijit Muhurat (Auspicious)' : 'अभिजीत मुहूर्त (सर्वोत्तम शुभ समय)'}
+                <div className="obsidian-surface-sub rounded-xl p-3">
+                  <div className="flex items-center gap-1.5 text-xs text-[var(--ak-muted)]">
+                    <Moon className="w-3.5 h-3.5 text-indigo-300" />
+                    <span>{isEn ? 'Moonrise' : 'चंद्रोदय'}</span>
                   </div>
-                  <div className="text-xs text-[var(--ak-muted)] mt-0.5">
-                    {isEn ? 'Ideal for auspicious beginnings' : 'नए शुभ कार्य प्रारंभ करने का श्रेष्ठ काल'}
-                  </div>
+                  <div className="mt-1 font-bold text-[var(--ak-text)]">{report.moonriseLocal || '—'}</div>
                 </div>
-                <span className="font-mono-tabular text-sm font-bold text-[var(--ak-gold-champagne)]">
-                  {report.abhijitMuhurat}
-                </span>
+                <div className="obsidian-surface-sub rounded-xl p-3">
+                  <div className="flex items-center gap-1.5 text-xs text-[var(--ak-muted)]">
+                    <Moon className="w-3.5 h-3.5 text-[var(--ak-muted)]" />
+                    <span>{isEn ? 'Moonset' : 'चंद्रास्त'}</span>
+                  </div>
+                  <div className="mt-1 font-bold text-[var(--ak-text)]">{report.moonsetLocal || '—'}</div>
+                </div>
+              </div>
+              <div className="space-y-2 text-xs tabular-nums">
+                <div className="obsidian-surface-sub rounded-xl p-3 flex items-center justify-between gap-2">
+                  <span className="font-semibold text-emerald-400">
+                    {isEn ? 'Abhijit Muhurat' : 'अभिजीत मुहूर्त'}
+                  </span>
+                  <span className="font-mono-tabular font-bold text-[var(--ak-gold-champagne)]">
+                    {report.abhijitMuhurat}
+                  </span>
+                </div>
+                {report.brahmaMuhurta && (
+                  <div className="obsidian-surface-sub rounded-xl p-3 flex items-center justify-between gap-2">
+                    <span className="text-[var(--ak-muted)]">{isEn ? 'Brahma Muhurta' : 'ब्रह्म मुहूर्त'}</span>
+                    <span className="font-mono-tabular font-semibold text-[var(--ak-text)]">{report.brahmaMuhurta}</span>
+                  </div>
+                )}
+                {report.amritKaal && (
+                  <div className="obsidian-surface-sub rounded-xl p-3 flex items-center justify-between gap-2">
+                    <span className="text-[var(--ak-muted)]">{isEn ? 'Amrit Kaal' : 'अमृत काल'}</span>
+                    <span className="font-mono-tabular font-semibold text-emerald-300">{report.amritKaal}</span>
+                  </div>
+                )}
               </div>
             </div>
 
             <div className="obsidian-card rounded-2xl p-5 sm:p-6 space-y-3">
               <h3 className="text-base font-bold text-[var(--ak-text)] flex items-center gap-2">
                 <Clock className="w-4 h-4 text-[var(--ak-gold)]" />
-                <span>{isEn ? 'Inauspicious Timings (Rahu / Gulika / Yamaganda)' : 'राहुकाल, गुलिक काल एवं यमगंड'}</span>
+                <span>{isEn ? 'Kaal Windows, Varjyam & Doshas' : 'राहुकाल, वर्ज्यम्, पंचक एवं भद्रा'}</span>
               </h3>
-              <div className="space-y-2.5 text-xs sm:text-sm tabular-nums">
+              <div className="space-y-2 text-xs sm:text-sm tabular-nums">
                 <div className="obsidian-surface-sub rounded-xl p-3 flex items-center justify-between gap-2">
-                  <div>
-                    <div className="font-semibold text-amber-400">
-                      {isEn ? 'Rahu Kaal' : 'राहुकाल (वर्जित समय)'}
-                    </div>
-                    <div className="text-xs text-[var(--ak-muted)]">
-                      {isEn ? 'Avoid new major commitments' : 'नए शुभ संकल्प व यात्रा से बचें'}
-                    </div>
+                  <span className="font-semibold text-amber-400">{isEn ? 'Rahu Kaal' : 'राहुकाल'}</span>
+                  <span className="font-mono-tabular font-bold text-[var(--ak-text)]">{report.rahuKaal}</span>
+                </div>
+                <div className="obsidian-surface-sub rounded-xl p-3 flex items-center justify-between gap-2">
+                  <span className="text-[var(--ak-muted)]">{isEn ? 'Yamaganda / Gulika' : 'यमगंड / गुलिक'}</span>
+                  <span className="font-mono-tabular font-semibold text-[var(--ak-text)]">
+                    {report.yamagandaKaal} · {report.gulikaKaal}
+                  </span>
+                </div>
+                {report.varjyam && (
+                  <div className="obsidian-surface-sub rounded-xl p-3 flex items-center justify-between gap-2">
+                    <span className="text-[var(--ak-muted)]">{isEn ? 'Varjyam' : 'वर्ज्यम्'}</span>
+                    <span className="font-mono-tabular font-semibold text-amber-300">{report.varjyam}</span>
                   </div>
-                  <span className="font-mono-tabular font-bold text-[var(--ak-text)]">
-                    {report.rahuKaal}
-                  </span>
-                </div>
-
-                <div className="obsidian-surface-sub rounded-xl p-3 flex items-center justify-between gap-2">
-                  <span className="font-medium text-[var(--ak-text)]">
-                    {isEn ? 'Yamaganda Kaal' : 'यमगंड काल'}
-                  </span>
-                  <span className="font-mono-tabular font-semibold text-[var(--ak-muted)]">
-                    {report.yamagandaKaal}
-                  </span>
-                </div>
-
-                <div className="obsidian-surface-sub rounded-xl p-3 flex items-center justify-between gap-2">
-                  <span className="font-medium text-[var(--ak-text)]">
-                    {isEn ? 'Gulika Kaal' : 'गुलिक काल'}
-                  </span>
-                  <span className="font-mono-tabular font-semibold text-[var(--ak-muted)]">
-                    {report.gulikaKaal}
-                  </span>
-                </div>
+                )}
+                {report.panchak && (
+                  <div className="obsidian-surface-sub rounded-xl p-3 flex items-center justify-between gap-2">
+                    <span className="text-[var(--ak-muted)]">{isEn ? 'Panchak' : 'पंचक'}</span>
+                    <span className={report.panchak.active ? 'font-semibold text-amber-300' : 'text-emerald-300'}>
+                      {isEn ? report.panchak.typeEn : report.panchak.typeHi}
+                    </span>
+                  </div>
+                )}
+                {report.bhadra && (
+                  <div className="obsidian-surface-sub rounded-xl p-3 flex items-center justify-between gap-2">
+                    <span className="text-[var(--ak-muted)]">{isEn ? 'Bhadra' : 'भद्रा'}</span>
+                    <span className={report.bhadra.active ? 'font-semibold text-amber-300' : 'text-emerald-300'}>
+                      {isEn ? report.bhadra.vaasEn : report.bhadra.vaasHi}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           </div>

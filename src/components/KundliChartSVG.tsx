@@ -1,6 +1,6 @@
 import React from 'react';
 import { RASHIS } from '../lib/vedicEngine';
-import type { DivisionId, PlanetPosition, VargaPlanetPlacement } from '../types/kundli';
+import type { DivisionId, GrahaId, PlanetPosition, VargaPlanetPlacement } from '../types/kundli';
 
 export type ChartStyle = 'north' | 'south' | 'east';
 export type ChartDivision = DivisionId | 'CHALIT';
@@ -14,6 +14,8 @@ interface KundliChartSVGProps {
   titleOverride?: string;
   selectedHouse?: number | null;
   onSelectHouse?: (houseNumber: number) => void;
+  onSelectPlanet?: (planetId: GrahaId) => void;
+  language?: 'hi-IN' | 'en-IN';
   compact?: boolean;
   theme?: 'cosmic' | 'print';
 }
@@ -24,18 +26,32 @@ interface ChartCellData {
   planets: { label: string; isRetro: boolean; isCombust: boolean; id: string }[];
 }
 
+const PLANET_SHORT_EN: Record<string, string> = {
+  Surya: 'Su',
+  Chandra: 'Mo',
+  Mangal: 'Ma',
+  Budha: 'Me',
+  Guru: 'Ju',
+  Shukra: 'Ve',
+  Shani: 'Sa',
+  Rahu: 'Ra',
+  Ketu: 'Ke',
+};
+
 function formatTag(
   id: string,
   shortHi: string,
   isRetrograde: boolean,
-  isCombust: boolean
+  isCombust: boolean,
+  isEn: boolean
 ) {
   let suffix = '';
   if (isRetrograde && id !== 'Rahu' && id !== 'Ketu') suffix += '*';
-  if (isCombust) suffix += 'अ';
+  if (isCombust) suffix += isEn ? '^' : 'अ';
+  const base = isEn ? PLANET_SHORT_EN[id] ?? shortHi : shortHi;
   return {
     id,
-    label: `${shortHi}${suffix}`,
+    label: `${base}${suffix}`,
     isRetro: isRetrograde,
     isCombust,
   };
@@ -45,6 +61,7 @@ function buildChartData(
   division: ChartDivision,
   lagnaRashiIndex: number,
   planets: PlanetPosition[],
+  isEn: boolean,
   customPlacements?: VargaPlanetPlacement[]
 ): ChartCellData[] {
   const cells: ChartCellData[] = [];
@@ -54,7 +71,7 @@ function buildChartData(
     if (customPlacements && customPlacements.length > 0) {
       const occupants = customPlacements
         .filter((p) => p.rashiIndex === signIndex)
-        .map((p) => formatTag(p.planetId, p.shortHi, p.isRetrograde, p.isCombust));
+        .map((p) => formatTag(p.planetId, p.shortHi, p.isRetrograde, p.isCombust, isEn));
       cells.push({ houseNumber: h, signIndex, planets: occupants });
     } else {
       const occupants = planets
@@ -63,7 +80,7 @@ function buildChartData(
           if (division === 'CHALIT') return p.bhavaChalitHouse === h;
           return p.rashiIndex === signIndex;
         })
-        .map((p) => formatTag(p.id, p.shortHi, p.isRetrograde, p.isCombust));
+        .map((p) => formatTag(p.id, p.shortHi, p.isRetrograde, p.isCombust, isEn));
       cells.push({ houseNumber: h, signIndex, planets: occupants });
     }
   }
@@ -100,35 +117,34 @@ const SOUTH_SIGN_CELL: Record<number, { row: number; col: number }> = {
 
 /**
  * East Indian (Bengali / Oriya / Assamese) 3x3 grid coordinates for fixed Rashis 0..11 on 400x400 viewBox.
- * Outer box: [10..390], inner grid lines at x=136.67, x=263.33, y=136.67, y=263.33.
- * Corner squares are split diagonally!
  */
 const EAST_SIGN_GEOM: Record<
   number,
   { shape: string; labelPos: { x: number; y: number }; planetPos: { x: number; y: number } }
 > = {
-  0: { shape: '137,10 263,10 263,137 137,137', labelPos: { x: 200, y: 26 }, planetPos: { x: 200, y: 80 } }, // Aries (Top-Middle)
-  1: { shape: '10,10 137,10 137,137', labelPos: { x: 106, y: 26 }, planetPos: { x: 88, y: 58 } }, // Taurus (Top-Left upper)
-  2: { shape: '10,10 137,137 10,137', labelPos: { x: 34, y: 120 }, planetPos: { x: 56, y: 92 } }, // Gemini (Top-Left lower)
-  3: { shape: '10,137 137,137 137,263 10,263', labelPos: { x: 36, y: 154 }, planetPos: { x: 74, y: 204 } }, // Cancer (Mid-Left)
-  4: { shape: '10,263 137,263 10,390', labelPos: { x: 36, y: 280 }, planetPos: { x: 56, y: 312 } }, // Leo (Bottom-Left upper)
-  5: { shape: '137,263 137,390 10,390', labelPos: { x: 108, y: 374 }, planetPos: { x: 90, y: 342 } }, // Virgo (Bottom-Left lower)
-  6: { shape: '137,263 263,263 263,390 137,390', labelPos: { x: 200, y: 374 }, planetPos: { x: 200, y: 320 } }, // Libra (Bottom-Middle)
-  7: { shape: '263,263 390,390 263,390', labelPos: { x: 294, y: 374 }, planetPos: { x: 310, y: 344 } }, // Scorpio (Bottom-Right lower)
-  8: { shape: '263,263 390,263 390,390', labelPos: { x: 364, y: 280 }, planetPos: { x: 344, y: 312 } }, // Sagittarius (Bottom-Right upper)
-  9: { shape: '263,137 390,137 390,263 263,263', labelPos: { x: 364, y: 154 }, planetPos: { x: 326, y: 204 } }, // Capricorn (Mid-Right)
-  10: { shape: '263,137 390,10 390,137', labelPos: { x: 364, y: 120 }, planetPos: { x: 344, y: 92 } }, // Aquarius (Top-Right lower)
-  11: { shape: '263,10 390,10 263,137', labelPos: { x: 294, y: 26 }, planetPos: { x: 310, y: 58 } }, // Pisces (Top-Right upper)
+  0: { shape: '137,10 263,10 263,137 137,137', labelPos: { x: 200, y: 26 }, planetPos: { x: 200, y: 80 } },
+  1: { shape: '10,10 137,10 137,137', labelPos: { x: 106, y: 26 }, planetPos: { x: 88, y: 58 } },
+  2: { shape: '10,10 137,137 10,137', labelPos: { x: 34, y: 120 }, planetPos: { x: 56, y: 92 } },
+  3: { shape: '10,137 137,137 137,263 10,263', labelPos: { x: 36, y: 154 }, planetPos: { x: 74, y: 204 } },
+  4: { shape: '10,263 137,263 10,390', labelPos: { x: 36, y: 280 }, planetPos: { x: 56, y: 312 } },
+  5: { shape: '137,263 137,390 10,390', labelPos: { x: 108, y: 374 }, planetPos: { x: 90, y: 342 } },
+  6: { shape: '137,263 263,263 263,390 137,390', labelPos: { x: 200, y: 374 }, planetPos: { x: 200, y: 320 } },
+  7: { shape: '263,263 390,390 263,390', labelPos: { x: 294, y: 374 }, planetPos: { x: 310, y: 344 } },
+  8: { shape: '263,263 390,263 390,390', labelPos: { x: 364, y: 280 }, planetPos: { x: 344, y: 312 } },
+  9: { shape: '263,137 390,137 390,263 263,263', labelPos: { x: 364, y: 154 }, planetPos: { x: 326, y: 204 } },
+  10: { shape: '263,137 390,10 390,137', labelPos: { x: 364, y: 120 }, planetPos: { x: 344, y: 92 } },
+  11: { shape: '263,10 390,10 263,137', labelPos: { x: 294, y: 26 }, planetPos: { x: 310, y: 58 } },
 };
 
 function renderPlanetLines(
-  planets: { label: string; isRetro: boolean }[],
+  planets: { id: string; label: string; isRetro: boolean }[],
   cx: number,
   cy: number,
   maxPerRow: number,
   fontSize: number,
   textColor: string,
-  retroColor: string
+  retroColor: string,
+  onSelectPlanet?: (planetId: GrahaId) => void
 ) {
   if (planets.length === 0) return null;
   const rows: typeof planets[] = [];
@@ -151,10 +167,23 @@ function renderPlanetLines(
       className="select-none"
     >
       {row.map((p, idx) => (
-        <tspan key={p.label + idx} fill={p.isRetro ? retroColor : textColor}>
-          {p.label}
-          {idx < row.length - 1 ? ' ' : ''}
-        </tspan>
+        <React.Fragment key={p.id + idx}>
+          <tspan
+            fill={p.isRetro ? retroColor : textColor}
+            onClick={
+              onSelectPlanet
+                ? (e) => {
+                    e.stopPropagation();
+                    onSelectPlanet(p.id as GrahaId);
+                  }
+                : undefined
+            }
+            className={onSelectPlanet ? 'cursor-pointer hover:underline hover:opacity-80' : undefined}
+          >
+            {p.label}
+          </tspan>
+          {idx < row.length - 1 ? <tspan>{' '}</tspan> : null}
+        </React.Fragment>
       ))}
     </text>
   ));
@@ -169,19 +198,30 @@ export const KundliChartSVG: React.FC<KundliChartSVGProps> = ({
   titleOverride,
   selectedHouse,
   onSelectHouse,
+  onSelectPlanet,
+  language = 'hi-IN',
   compact = false,
   theme = 'cosmic',
 }) => {
-  const cells = buildChartData(division, lagnaRashiIndex, planets, customPlacements);
+  const isEn = language.startsWith('en');
+  const cells = buildChartData(division, lagnaRashiIndex, planets, isEn, customPlacements);
   const titleLabel =
     titleOverride ||
     (division === 'D1'
-      ? 'लग्न कुंडली (D1)'
+      ? isEn
+        ? 'Lagna Chart (D1)'
+        : 'लग्न कुंडली (D1)'
       : division === 'D9'
-        ? 'नवांश कुंडली (D9)'
+        ? isEn
+          ? 'Navamsa (D9)'
+          : 'नवांश कुंडली (D9)'
         : division === 'CHALIT'
-          ? 'भाव चलित चक्र'
-          : `${division} वर्ग चार्ट`);
+          ? isEn
+            ? 'Bhava Chalit'
+            : 'भाव चलित चक्र'
+          : isEn
+            ? `${division} Varga`
+            : `${division} वर्ग चार्ट`);
 
   const palette =
     theme === 'print'
@@ -217,7 +257,7 @@ export const KundliChartSVG: React.FC<KundliChartSVGProps> = ({
       <svg
         viewBox="0 0 400 400"
         role="img"
-        aria-label={`उत्तर भारतीय ${titleLabel}`}
+        aria-label={isEn ? `North Indian ${titleLabel}` : `उत्तर भारतीय ${titleLabel}`}
         className="w-full h-auto max-w-[420px] mx-auto block"
       >
         <rect x="10" y="10" width="380" height="380" rx="6" fill={palette.bg} stroke={palette.strokeOuter} strokeWidth="1.75" />
@@ -262,7 +302,7 @@ export const KundliChartSVG: React.FC<KundliChartSVGProps> = ({
                   fill={palette.lagnaText}
                   className="select-none"
                 >
-                  लग्न
+                  {isEn ? 'Asc' : 'लग्न'}
                 </text>
               )}
 
@@ -273,7 +313,8 @@ export const KundliChartSVG: React.FC<KundliChartSVGProps> = ({
                 [1, 4, 7, 10].includes(cell.houseNumber) ? 3 : 2,
                 compact ? 11.5 : 13,
                 palette.planetText,
-                palette.retroText
+                palette.retroText,
+                onSelectPlanet
               )}
             </g>
           );
@@ -292,7 +333,7 @@ export const KundliChartSVG: React.FC<KundliChartSVGProps> = ({
       <svg
         viewBox="0 0 400 400"
         role="img"
-        aria-label={`पूर्वी भारतीय ${titleLabel}`}
+        aria-label={isEn ? `East Indian ${titleLabel}` : `पूर्वी भारतीय ${titleLabel}`}
         className="w-full h-auto max-w-[420px] mx-auto block"
       >
         <rect x="10" y="10" width="380" height="380" rx="6" fill={palette.bg} stroke={palette.strokeOuter} strokeWidth="2" />
@@ -303,16 +344,19 @@ export const KundliChartSVG: React.FC<KundliChartSVGProps> = ({
           {titleLabel}
         </text>
         <text x="200" y="206" textAnchor="middle" fontSize="11.5" fill={palette.rashiText}>
-          लग्न: {RASHIS[lagnaRashiIndex].nameHi}
+          {isEn ? `Asc: ${RASHIS[lagnaRashiIndex].nameEn}` : `लग्न: ${RASHIS[lagnaRashiIndex].nameHi}`}
         </text>
         <text x="200" y="226" textAnchor="middle" fontSize="10" fill={palette.mutedText}>
-          पूर्वी भारतीय शैली
+          {isEn ? 'East Indian Style' : 'पूर्वी भारतीय शैली'}
         </text>
 
         {cells.map((cell) => {
           const geom = EAST_SIGN_GEOM[cell.signIndex];
           const isLagna = cell.houseNumber === 1;
           const isSelected = selectedHouse === cell.houseNumber;
+          const signShort = isEn
+            ? RASHIS[cell.signIndex].nameEn.slice(0, 3)
+            : RASHIS[cell.signIndex].nameHi.slice(0, 3);
           return (
             <g
               key={cell.signIndex}
@@ -333,8 +377,8 @@ export const KundliChartSVG: React.FC<KundliChartSVGProps> = ({
                 fontWeight="600"
                 fill={isLagna ? palette.lagnaText : palette.rashiText}
               >
-                {cell.signIndex + 1}·{RASHIS[cell.signIndex].nameHi.slice(0, 3)}
-                {isLagna ? ' (ल)' : ''}
+                {cell.signIndex + 1}·{signShort}
+                {isLagna ? (isEn ? ' (Asc)' : ' (ल)') : ''}
               </text>
               {renderPlanetLines(
                 cell.planets,
@@ -343,7 +387,8 @@ export const KundliChartSVG: React.FC<KundliChartSVGProps> = ({
                 2,
                 compact ? 11 : 12,
                 palette.planetText,
-                palette.retroText
+                palette.retroText,
+                onSelectPlanet
               )}
             </g>
           );
@@ -361,7 +406,7 @@ export const KundliChartSVG: React.FC<KundliChartSVGProps> = ({
     <svg
       viewBox="0 0 400 400"
       role="img"
-      aria-label={`दक्षिण भारतीय ${titleLabel}`}
+      aria-label={isEn ? `South Indian ${titleLabel}` : `दक्षिण भारतीय ${titleLabel}`}
       className="w-full h-auto max-w-[420px] mx-auto block"
     >
       <rect x={origin} y={origin} width={cellSize * 4} height={cellSize * 4} rx="6" fill={palette.bg} stroke={palette.strokeOuter} strokeWidth="2" />
@@ -371,10 +416,10 @@ export const KundliChartSVG: React.FC<KundliChartSVGProps> = ({
         {titleLabel}
       </text>
       <text x="200" y="212" textAnchor="middle" fontSize="12" fill={palette.rashiText}>
-        लग्न: {RASHIS[lagnaRashiIndex].nameHi}
+        {isEn ? `Asc: ${RASHIS[lagnaRashiIndex].nameEn}` : `लग्न: ${RASHIS[lagnaRashiIndex].nameHi}`}
       </text>
       <text x="200" y="232" textAnchor="middle" fontSize="11" fill={palette.mutedText}>
-        दक्षिण भारतीय चक्र
+        {isEn ? 'South Indian Chart' : 'दक्षिण भारतीय चक्र'}
       </text>
 
       {cells.map((cell) => {
@@ -403,7 +448,7 @@ export const KundliChartSVG: React.FC<KundliChartSVGProps> = ({
               <line x1={x} y1={y + 24} x2={x + 24} y2={y} stroke={palette.lagnaText} strokeWidth="1.5" />
             )}
             <text x={x + 6} y={y + 15} fontSize="10" fontWeight="600" fill={isLagna ? palette.lagnaText : palette.rashiText}>
-              {RASHIS[cell.signIndex].nameHi}
+              {isEn ? RASHIS[cell.signIndex].nameEn : RASHIS[cell.signIndex].nameHi}
             </text>
             <text x={x + cellSize - 6} y={y + 15} textAnchor="end" fontSize="10" fill={palette.mutedText} className="font-mono-tabular">
               {cell.houseNumber}
@@ -411,7 +456,7 @@ export const KundliChartSVG: React.FC<KundliChartSVGProps> = ({
 
             {isLagna && (
               <text x={x + cellSize / 2} y={y + 34} textAnchor="middle" fontSize="11" fontWeight="700" fill={palette.lagnaText}>
-                लग्न
+                {isEn ? 'Asc' : 'लग्न'}
               </text>
             )}
 
@@ -422,7 +467,8 @@ export const KundliChartSVG: React.FC<KundliChartSVGProps> = ({
               2,
               compact ? 11.5 : 13,
               palette.planetText,
-              palette.retroText
+              palette.retroText,
+              onSelectPlanet
             )}
           </g>
         );

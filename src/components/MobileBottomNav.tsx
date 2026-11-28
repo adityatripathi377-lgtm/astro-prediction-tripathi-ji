@@ -1,59 +1,87 @@
 import React from 'react';
-import { Home, Compass, HeartHandshake, Mic, Settings } from 'lucide-react';
+import { BookmarkCheck, Home, User } from 'lucide-react';
 import type { TopView } from './Header';
 
 interface MobileBottomNavProps {
   activeView: TopView;
-  hasKundli: boolean;
+  isProfileOpen?: boolean;
   language: 'hi-IN' | 'en-IN';
   onNavigate: (view: TopView) => void;
+  onOpenProfile: () => void;
 }
 
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   activeView,
-  hasKundli,
+  isProfileOpen = false,
   language,
   onNavigate,
+  onOpenProfile,
 }) => {
   const isEn = language.startsWith('en');
 
-  const items: { id: TopView; label: string; Icon: React.FC<{ className?: string }> }[] = [
-    { id: 'home', label: isEn ? 'Home' : 'होम', Icon: Home },
-    { id: hasKundli ? 'kundli' : 'create', label: isEn ? 'Kundli' : 'मेरी कुंडली', Icon: Compass },
-    { id: 'matching', label: isEn ? 'Match' : 'मिलान', Icon: HeartHandshake },
-    { id: 'astro_vaani', label: 'Astro Vaani', Icon: Mic },
-    { id: 'settings', label: isEn ? 'Settings' : 'सेटिंग्स', Icon: Settings },
+  const isSavedActive = activeView === 'saved_kundlis' || activeView === 'create';
+  const isProfileActive =
+    isProfileOpen || activeView === 'settings' || activeView === 'admin';
+  const isHomeActive = !isSavedActive && !isProfileActive;
+
+  const items = [
+    {
+      id: 'home',
+      label: isEn ? 'Home' : 'Home',
+      Icon: Home,
+      active: isHomeActive,
+      onClick: () => onNavigate('home'),
+    },
+    {
+      id: 'saved_kundlis',
+      label: isEn ? 'Saved Kundlis' : 'Saved Kundlis',
+      Icon: BookmarkCheck,
+      active: isSavedActive,
+      onClick: () => onNavigate('saved_kundlis'),
+    },
+    {
+      id: 'profile',
+      label: isEn ? 'Profile' : 'Profile',
+      Icon: User,
+      active: isProfileActive,
+      onClick: onOpenProfile,
+    },
   ];
 
   return (
     <nav
       aria-label={isEn ? 'Mobile Navigation' : 'मोबाइल नेविगेशन'}
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--ak-bg)]/95 backdrop-blur-md border-t border-[var(--ak-border)] pb-[env(safe-area-inset-bottom)] no-print"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#220D3D]/95 backdrop-blur-lg border-t border-[#D4AF37]/35 shadow-[0_-8px_24px_rgba(18,6,34,0.45)] pb-[env(safe-area-inset-bottom)] no-print"
     >
-      <div className="grid grid-cols-5 h-14">
-        {items.map(({ id, label, Icon }) => {
-          const active =
-            activeView === id ||
-            (id === 'kundli' && activeView === 'kundli') ||
-            (id === 'create' && activeView === 'create');
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onNavigate(id)}
-              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#C6A15B] ${
-                active
-                  ? 'text-[var(--ak-gold-champagne)]'
-                  : 'text-[var(--ak-muted)] hover:text-[var(--ak-text)]'
+      <div className="grid grid-cols-3 h-[56px]">
+        {items.map(({ id, label, Icon, active, onClick }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={onClick}
+            aria-current={active ? 'page' : undefined}
+            className={`relative min-h-[44px] flex flex-col items-center justify-center gap-1 px-2 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#E8D19A] ${
+              active
+                ? 'text-[#F7E3B5]'
+                : 'text-[#D6C7EA]/80 hover:text-[#FAF3E3]'
+            }`}
+          >
+            {active && (
+              <span
+                aria-hidden="true"
+                className="absolute top-0 left-1/2 -translate-x-1/2 w-10 h-[2.5px] rounded-full bg-[#D4AF37]"
+              />
+            )}
+            <Icon
+              className={`w-[19px] h-[19px] transition-transform duration-150 ${
+                active ? 'scale-105 text-[#E8D19A]' : ''
               }`}
-            >
-              <Icon className="w-[18px] h-[18px]" />
-              <span className="text-[10px] font-medium leading-none whitespace-nowrap">
-                {label}
-              </span>
-            </button>
-          );
-        })}
+            />
+            <span className="text-[11px] font-semibold leading-none whitespace-nowrap truncate max-w-full">
+              {label}
+            </span>
+          </button>
+        ))}
       </div>
     </nav>
   );

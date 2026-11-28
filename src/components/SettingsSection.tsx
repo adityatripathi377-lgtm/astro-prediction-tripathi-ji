@@ -3,6 +3,7 @@ import {
   Bell,
   Check,
   Compass,
+  Globe,
   Mic,
   Moon,
   Orbit,
@@ -17,7 +18,9 @@ import {
   Volume2,
 } from 'lucide-react';
 import { DEFAULT_APP_SETTINGS, clearChatHistory } from '../lib/settingsStore';
+import { useSiteConfig } from '../context/SiteConfigContext';
 import { PWAInstallButton } from './PWAInstallButton';
+import { AstrologerConsultStrip } from './AstrologerConsultStrip';
 import type { AppSettings, AyanamsaCode } from '../types/kundli';
 
 interface SettingsSectionProps {
@@ -26,6 +29,10 @@ interface SettingsSectionProps {
   onReplayIntro: () => void;
   savedProfilesCount: number;
   onClearAllProfiles: () => void;
+  onOpenAdminPanel?: () => void;
+  userRole?: 'SUPER_ADMIN' | 'NORMAL_USER';
+  currentUser?: { email: string; role: 'SUPER_ADMIN' | 'NORMAL_USER' } | null;
+  onOpenAuth?: () => void;
 }
 
 type ControlGroupTab = 'all' | 'appearance' | 'voice_ai' | 'jyotish_privacy';
@@ -45,7 +52,12 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
   onReplayIntro,
   savedProfilesCount,
   onClearAllProfiles,
+  onOpenAdminPanel,
+  userRole = 'NORMAL_USER',
+  currentUser = null,
+  onOpenAuth,
 }) => {
+  const { siteConfig } = useSiteConfig();
   const isEn = settings.language.startsWith('en');
   const [activeTab, setActiveTab] = useState<ControlGroupTab>('all');
   const [micStatus, setMicStatus] = useState<string | null>(null);
@@ -223,6 +235,40 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {onOpenAdminPanel && userRole === 'SUPER_ADMIN' ? (
+                <button
+                  type="button"
+                  onClick={onOpenAdminPanel}
+                  className="min-h-[42px] px-4 py-2 rounded-xl text-xs flex items-center gap-2 cursor-pointer whitespace-nowrap bg-gradient-to-r from-[#D4AF37] to-[#B78928] text-[#090B1C] font-bold border border-[#F3D37A]/70 shadow-lg"
+                >
+                  <Globe className="w-4 h-4" />
+                  <span>
+                    {isEn
+                      ? `Live Admin Panel (v${siteConfig.configVersion})`
+                      : `एडमिन लाइव अपडेट (v${siteConfig.configVersion})`}
+                  </span>
+                </button>
+              ) : (
+                onOpenAuth && (
+                  <button
+                    type="button"
+                    onClick={onOpenAuth}
+                    className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer whitespace-nowrap ${btnIdle}`}
+                  >
+                    <User className="w-4 h-4 text-[#F3D37A]" />
+                    <span>
+                      {currentUser
+                        ? isEn
+                          ? `Account (${currentUser.email.split('@')[0]})`
+                          : `खाता (${currentUser.email.split('@')[0]})`
+                        : isEn
+                        ? 'Login / Account'
+                        : 'लॉगिन / खाता'}
+                    </span>
+                  </button>
+                )
+              )}
+
               <PWAInstallButton variant="card" language={settings.language} />
 
               <button
@@ -280,6 +326,59 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
           >
             <Check className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>{statusMessage}</span>
+          </div>
+        )}
+
+        {userRole === 'SUPER_ADMIN' && (
+          <div className={`${glassCard} p-5 sm:p-6 space-y-4`}>
+            <div className="flex items-center justify-between pb-3 border-b border-[#D4AF37]/25">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl border border-[#D4AF37]/40 bg-[#23144D] flex items-center justify-center text-[#F3D37A]">
+                  <Shield className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-base font-display font-bold text-[#F3D37A]">
+                    {isEn ? 'Owner Super Admin Management Modules' : 'ओनर सुपर एडमिन प्रबंधन मॉड्यूल'}
+                  </h2>
+                  <p className="text-xs text-[#B9C1E0]">
+                    {isEn
+                      ? `Exclusive owner security controls active${currentUser?.email ? ` (${currentUser.email})` : ''}`
+                      : 'अधिकृत ओनर अनुमतियाँ सक्रिय'}
+                  </p>
+                </div>
+              </div>
+              {onOpenAdminPanel && (
+                <button
+                  type="button"
+                  onClick={onOpenAdminPanel}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#D4AF37] text-[#090B1C] font-bold text-xs hover:bg-[#E5C168] cursor-pointer"
+                >
+                  {isEn ? 'Open Control Panel →' : 'कंट्रोल पैनल खोलें →'}
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 text-xs">
+              {[
+                { hi: 'एडमिन डैशबोर्ड', en: 'Admin Dashboard' },
+                { hi: 'यूजर प्रबंधन', en: 'User Management' },
+                { hi: 'AI कंट्रोल सेंटर', en: 'AI Control Center' },
+                { hi: 'पंचांग प्रबंधन', en: 'Panchang Management' },
+                { hi: 'मुहूर्त प्रबंधन', en: 'Muhurat Management' },
+                { hi: 'PDF लाइब्रेरी प्रबंधन', en: 'PDF Library Management' },
+                { hi: 'नोटिफिकेशन प्रबंधन', en: 'Notification Management' },
+                { hi: 'एनालिटिक्स व रिपोर्ट्स', en: 'Analytics and Reports' },
+                { hi: 'ऐप सेटिंग्स नियंत्रण', en: 'App Settings Control' },
+                { hi: 'सुरक्षा व ऑडिट लॉग्स', en: 'Security and Audit Logs' },
+                { hi: 'बैकअप व रीस्टोर', en: 'Backup and Restore' },
+                { hi: 'फीचर एक्सेस कंट्रोल', en: 'Feature Access Control' },
+              ].map((mod, idx) => (
+                <div key={idx} className={`p-3 rounded-xl ${subGlass} flex items-center gap-2`}>
+                  <Check className="w-3.5 h-3.5 text-[#F3D37A] shrink-0" />
+                  <span className="font-medium text-[#F7F1E5] truncate">{isEn ? mod.en : mod.hi}</span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
@@ -819,6 +918,8 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
             </div>
           </div>
         )}
+
+        <AstrologerConsultStrip variant="obsidian" language={settings.language} />
       </section>
     </div>
   );

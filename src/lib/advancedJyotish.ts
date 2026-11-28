@@ -12,9 +12,12 @@ import type {
   MahadashaPeriod,
   MultiDashaData,
   PlanetPosition,
+  PranaPeriod,
   PratyantardashaPeriod,
+  RahuKetuAspectTradition,
   ShadbalaPlanetRow,
   BhavaBalaRow,
+  SookshmaPeriod,
   SpecialChartsData,
   TraditionalDashaEntry,
   VargaPlanetPlacement,
@@ -79,6 +82,16 @@ const ENEMY: Record<GrahaId, GrahaId[]> = {
   Shani: ['Surya', 'Chandra', 'Mangal'],
   Rahu: ['Surya', 'Chandra', 'Mangal'],
   Ketu: ['Surya', 'Chandra'],
+};
+
+const VARGA_DIGNITY_EN: Record<DignityState, string> = {
+  'उच्च': 'Exalted',
+  'मूलत्रिकोण': 'Mool Trikona',
+  'स्वराशि': 'Own Sign',
+  'मित्र राशि': 'Friendly Sign',
+  'सम राशि': 'Neutral Sign',
+  'शत्रु राशि': 'Enemy Sign',
+  'नीच': 'Debilitated',
 };
 
 function getVargaDignity(id: GrahaId, signIdx: number): DignityState {
@@ -234,11 +247,16 @@ export function getDivisionalSignIndex(siderealLon: number, divId: DivisionId): 
       return (sign + part) % 12;
     }
     case 'D81': {
-      // Navanavamsha (Additional D9 of D9)
+      // Navanavamsha (Additional D9 of D9): 81 parts of 0°22'13.33" each
       const part = Math.min(80, Math.floor(deg / (30 / 81)));
-      const d9Sign = getDivisionalSignIndex(lon, 'D9');
-      const d9Deg = (deg % (30 / 9)) * 9;
-      return getDivisionalSignIndex(d9Sign * 30 + d9Deg + (part * 0), 'D9');
+      const outerPart = Math.floor(part / 9); // 0..8 -> determines outer D9 sign
+      const innerPart = part % 9; // 0..8 -> determines inner D9 within outer D9 sign
+      const outerMod = sign % 4;
+      const outerStart = outerMod === 0 ? 0 : outerMod === 1 ? 9 : outerMod === 2 ? 6 : 3;
+      const outerD9Sign = (outerStart + outerPart) % 12;
+      const innerMod = outerD9Sign % 4;
+      const innerStart = innerMod === 0 ? 0 : innerMod === 1 ? 9 : innerMod === 2 ? 6 : 3;
+      return (innerStart + innerPart) % 12;
     }
   }
 }
@@ -399,6 +417,7 @@ export function computeAllDivisionalCharts(
     const placements: VargaPlanetPlacement[] = planets.map((p) => {
       const signIdx = getDivisionalSignIndex(p.longitude, spec.id);
       const houseNumber = ((signIdx - lagnaRashiIndex + 12) % 12) + 1;
+      const dignityInVarga = getVargaDignity(p.id, signIdx);
       return {
         planetId: p.id,
         nameHi: p.nameHi,
@@ -406,10 +425,12 @@ export function computeAllDivisionalCharts(
         nameEn: p.nameEn,
         rashiIndex: signIdx,
         rashiNameHi: RASHI_META[signIdx].nameHi,
+        rashiNameEn: RASHI_META[signIdx].nameEn,
         houseNumber,
         isRetrograde: p.isRetrograde,
         isCombust: p.isCombust,
-        dignityInVarga: getVargaDignity(p.id, signIdx),
+        dignityInVarga,
+        dignityInVargaEn: VARGA_DIGNITY_EN[dignityInVarga],
       };
     });
 
@@ -419,46 +440,58 @@ export function computeAllDivisionalCharts(
 
     let score = 56;
     const strengthsHi: string[] = [];
+    const strengthsEn: string[] = [];
     const challengesHi: string[] = [];
+    const challengesEn: string[] = [];
 
     if (lagnaLordPlacement) {
-      if (['उच्च', 'स्वराशि', 'मित्र राशि'].includes(lagnaLordPlacement.dignityInVarga)) {
+      const dEn = lagnaLordPlacement.dignityInVargaEn ?? lagnaLordPlacement.dignityInVarga;
+      if (['उच्च', 'मूलत्रिकोण', 'स्वराशि', 'मित्र राशि'].includes(lagnaLordPlacement.dignityInVarga)) {
         score += 14;
         strengthsHi.push(`${spec.id} लग्नेश ${lagnaLordPlacement.nameHi} ${lagnaLordPlacement.dignityInVarga} (${lagnaLordPlacement.rashiNameHi}) में बलवान हैं।`);
+        strengthsEn.push(`${spec.id} Lagna lord ${lagnaLordPlacement.nameEn} is well placed in ${dEn} (${lagnaLordPlacement.rashiNameEn}).`);
       } else if (['नीच', 'शत्रु राशि'].includes(lagnaLordPlacement.dignityInVarga)) {
         score -= 10;
         challengesHi.push(`${spec.id} लग्नेश ${lagnaLordPlacement.nameHi} ${lagnaLordPlacement.dignityInVarga} में हैं, जिससे प्रयास अधिक लग सकता है।`);
+        challengesEn.push(`${spec.id} Lagna lord ${lagnaLordPlacement.nameEn} is in ${dEn}, requiring sustained patience.`);
       }
       if ([1, 4, 5, 7, 9, 10, 11].includes(lagnaLordPlacement.houseNumber)) {
         score += 8;
         strengthsHi.push(`लग्नेश ${lagnaLordPlacement.houseNumber}वें शुभ भाव में स्थित हैं।`);
+        strengthsEn.push(`Varga Lagna lord occupies supportive house ${lagnaLordPlacement.houseNumber}.`);
       } else if ([6, 8, 12].includes(lagnaLordPlacement.houseNumber)) {
         score -= 6;
         challengesHi.push(`लग्नेश का ${lagnaLordPlacement.houseNumber}वें भाव में होना धैर्य और सतर्कता माँगता है।`);
+        challengesEn.push(`Lagna lord in dusthana house ${lagnaLordPlacement.houseNumber} calls for measured planning.`);
       }
     }
 
     if (sigPlacement) {
-      if (['उच्च', 'स्वराशि', 'मित्र राशि'].includes(sigPlacement.dignityInVarga)) {
+      if (['उच्च', 'मूलत्रिकोण', 'स्वराशि', 'मित्र राशि'].includes(sigPlacement.dignityInVarga)) {
         score += 10;
         strengthsHi.push(`मुख्य कारक ${sigPlacement.nameHi} (${sigPlacement.houseNumber}वें भाव, ${sigPlacement.rashiNameHi}) उत्कृष्ट समर्थन दे रहे हैं।`);
+        strengthsEn.push(`Key significator ${sigPlacement.nameEn} strongly supports from house ${sigPlacement.houseNumber} (${sigPlacement.rashiNameEn}).`);
       } else if (sigPlacement.dignityInVarga === 'नीच') {
         score -= 8;
         challengesHi.push(`कारक ग्रह ${sigPlacement.nameHi} नीच राशि में होने से नियमित उपाय लाभदायक हैं।`);
+        challengesEn.push(`Significator ${sigPlacement.nameEn} is debilitated here; mindful effort balances results.`);
       }
     }
 
-    const exaltedCount = placements.filter((p) => ['उच्च', 'स्वराशि'].includes(p.dignityInVarga)).length;
+    const exaltedCount = placements.filter((p) => ['उच्च', 'मूलत्रिकोण', 'स्वराशि'].includes(p.dignityInVarga)).length;
     if (exaltedCount >= 2) {
       score += 8;
       strengthsHi.push(`इस वर्ग चार्ट में ${exaltedCount} ग्रह स्व या उच्च राशि में स्थित हैं।`);
+      strengthsEn.push(`${exaltedCount} planets sit in own or exalted signs in this divisional chart.`);
     }
 
     if (strengthsHi.length === 0) {
       strengthsHi.push(`${lagnaMeta.nameHi} वर्ग लग्न (${lagnaMeta.lordHi} स्वामी) जीवन के इस क्षेत्र को संतुलित आधार प्रदान करता है।`);
+      strengthsEn.push(`${lagnaMeta.nameEn} Varga ascendant (${GRAHA_NAMES[lagnaMeta.lordId].en} lord) provides a balanced foundation.`);
     }
     if (challengesHi.length === 0) {
       challengesHi.push('कोई बड़ा वर्ग अवरोध नहीं दिख रहा; नियमित कर्म और सही दशा समय का उपयोग शुभ फल देगा।');
+      challengesEn.push('No major divisional affliction detected; steady effort and supportive Dashas yield progress.');
     }
 
     const clampedScore = Math.max(25, Math.min(96, score));
@@ -467,7 +500,7 @@ export function computeAllDivisionalCharts(
       : 'कोई ग्रह नहीं (भावेश व दृष्टि से विचारणीय)';
 
     const interpretationHi = `${spec.id} (${spec.nameHi}) में ${lagnaMeta.nameHi} लग्न है जिसके स्वामी ${lagnaMeta.lordHi} ${lagnaLordPlacement ? `${lagnaLordPlacement.houseNumber}वें भाव (${lagnaLordPlacement.rashiNameHi})` : ''} में हैं। ${spec.domainHi} से जुड़े ${spec.keyHouse}वें भाव में स्थिति: ${occText}। वर्ग बल सूचकांक ${clampedScore}/100 है।`;
-    const interpretationEn = `In ${spec.id} (${spec.nameEn}), the ascendant is ${lagnaMeta.nameEn} ruled by ${lagnaLordPlacement ? `${lagnaLordPlacement.nameEn} placed in house ${lagnaLordPlacement.houseNumber} (${lagnaLordPlacement.dignityInVarga})` : lagnaMeta.lordId}. Key house ${spec.keyHouse} hosts ${keyHouseOccupants.length ? keyHouseOccupants.map((o) => o.nameEn).join(', ') : 'no direct occupant (judged via lordship & aspects)'}. Strength index: ${clampedScore}/100.`;
+    const interpretationEn = `In ${spec.id} (${spec.nameEn}), the ascendant is ${lagnaMeta.nameEn} ruled by ${lagnaLordPlacement ? `${lagnaLordPlacement.nameEn} placed in house ${lagnaLordPlacement.houseNumber} (${lagnaLordPlacement.dignityInVargaEn})` : GRAHA_NAMES[lagnaMeta.lordId].en}. Key house ${spec.keyHouse} hosts ${keyHouseOccupants.length ? keyHouseOccupants.map((o) => `${o.nameEn} (${o.dignityInVargaEn})`).join(', ') : 'no direct occupant (judged via lordship & aspects)'}. Strength index: ${clampedScore}/100.`;
 
     return {
       id: spec.id,
@@ -481,12 +514,16 @@ export function computeAllDivisionalCharts(
       calculationRuleEn: spec.ruleEn,
       lagnaRashiIndex,
       lagnaRashiNameHi: lagnaMeta.nameHi,
+      lagnaRashiNameEn: lagnaMeta.nameEn,
       lagnaLordHi: lagnaMeta.lordHi,
+      lagnaLordEn: GRAHA_NAMES[lagnaMeta.lordId].en,
       placements,
       interpretationHi,
       interpretationEn,
       strengthsHi,
+      strengthsEn,
       challengesHi,
+      challengesEn,
       strengthScore: clampedScore,
     };
   });
@@ -498,8 +535,14 @@ export function computeAllDivisionalCharts(
 export function computeSpecialCharts(
   ascendant: AscendantInfo,
   planets: PlanetPosition[],
-  houses: HouseAnalysis[]
+  houses: HouseAnalysis[],
+  options?: {
+    declinationsById?: Partial<Record<GrahaId, number>>;
+    rahuKetuAspects?: RahuKetuAspectTradition;
+  }
 ): SpecialChartsData {
+  const rahuKetuTradition: RahuKetuAspectTradition =
+    options?.rahuKetuAspects ?? 'parashari_5_7_9';
   const moon = planets.find((p) => p.id === 'Chandra')!;
   const sun = planets.find((p) => p.id === 'Surya')!;
   const lagnaSign = ascendant.rashiIndex;
@@ -573,7 +616,7 @@ export function computeSpecialCharts(
     const uchchaBala = Number(((diffFromDebil / 180) * 60).toFixed(1));
     const kendraBonus = [1, 4, 7, 10].includes(p.house) ? 60 : [2, 5, 8, 11].includes(p.house) ? 30 : 15;
     const vargaBonus =
-      p.dignity === 'उच्च' ? 50 : p.dignity === 'स्वराशि' ? 40 : p.dignity === 'मित्र राशि' ? 28 : p.dignity === 'नीच' ? 8 : 18;
+      p.dignity === 'उच्च' ? 50 : p.dignity === 'मूलत्रिकोण' ? 45 : p.dignity === 'स्वराशि' ? 40 : p.dignity === 'मित्र राशि' ? 28 : p.dignity === 'नीच' ? 8 : 18;
     const sthanaBala = Number((uchchaBala + kendraBonus * 0.8 + vargaBonus).toFixed(1));
 
     // 2. Dig Bala (0..60 based on distance from weak house opposite digStrongHouse)
@@ -581,16 +624,40 @@ export function computeSpecialCharts(
     const hDiff = Math.min(Math.abs(p.house - strongH), 12 - Math.abs(p.house - strongH));
     const digBala = Number((((6 - hDiff) / 6) * 60).toFixed(1));
 
-    // 3. Kala Bala (Natonnata + Paksha + Ayana component)
+    // 3. Kala Bala (Natonnata from horizon-Sun angle + Paksha + Declination-based Ayana Bala)
     const moonSunDist = Math.abs(moon.longitude - sun.longitude);
     const pakshaAngle = moonSunDist > 180 ? 360 - moonSunDist : moonSunDist;
     const isBenefic = ['Chandra', 'Budha', 'Guru', 'Shukra'].includes(p.id);
     const pakshaBala = isBenefic ? (pakshaAngle / 180) * 60 : ((180 - pakshaAngle) / 180) * 60;
-    const kalaBala = Number((45 + pakshaBala * 0.85).toFixed(1));
+
+    // Diurnal angle: Sun at MC (~Asc + 270 deg) = noon (max diurnal), Sun at IC (~Asc + 90 deg) = midnight
+    const sunFromMc = normDeg(sun.longitude - ascendant.midheavenLongitude);
+    const sunDistFromNoon = sunFromMc > 180 ? 360 - sunFromMc : sunFromMc; // 0=noon, 180=midnight
+    const natonnataBala =
+      p.id === 'Budha'
+        ? 60
+        : ['Surya', 'Guru', 'Shukra'].includes(p.id)
+          ? ((180 - sunDistFromNoon) / 180) * 60
+          : (sunDistFromNoon / 180) * 60;
+
+    // Ayana Bala using Swiss Ephemeris equatorial declination (deg) when available
+    const decl = options?.declinationsById?.[p.id] ?? Math.sin((p.longitude * Math.PI) / 180) * 23.44;
+    const clampedDecl = Math.max(-24, Math.min(24, decl));
+    let ayanaBala = 30;
+    if (p.id === 'Budha') {
+      ayanaBala = 30 + (Math.abs(clampedDecl) / 24) * 30;
+    } else if (['Surya', 'Mangal', 'Guru', 'Shukra'].includes(p.id)) {
+      ayanaBala = ((24 + clampedDecl) / 48) * 60;
+    } else {
+      // Moon & Saturn gain strength in Dakshinayana (negative declination)
+      ayanaBala = ((24 - clampedDecl) / 48) * 60;
+    }
+
+    const kalaBala = Number((natonnataBala * 0.6 + pakshaBala * 0.75 + ayanaBala * 0.65).toFixed(1));
 
     // 4. Chesta Bala (Motility / Retrograde strength)
     let chestaBala = 30;
-    if (p.id === 'Surya') chestaBala = Number((30 + Math.sin((p.longitude * Math.PI) / 180) * 18).toFixed(1));
+    if (p.id === 'Surya') chestaBala = ayanaBala;
     else if (p.id === 'Chandra') chestaBala = Number(((pakshaAngle / 180) * 60).toFixed(1));
     else if (p.isRetrograde) chestaBala = 54;
     else chestaBala = Number((22 + Math.min(28, Math.abs(p.speedDegPerDay) * 20)).toFixed(1));
@@ -598,14 +665,20 @@ export function computeSpecialCharts(
     // 5. Naisargika Bala
     const naisargikaBala = naisargikaMap[p.id];
 
-    // 6. Drik Bala (Benefic vs Malefic aspects received)
+    // 6. Drik Bala (Parashari quarter/half/three-quarter/full Drishti scaled by benefic/malefic)
     let drikNet = 0;
     for (const other of planets) {
       if (other.id === p.id) continue;
+      const distDeg = normDeg(p.longitude - other.longitude);
+      let aspectVirupa = 0;
+      if (distDeg >= 180 && distDeg <= 210) aspectVirupa = 60; // 7th (180 deg)
+      else if (distDeg >= 60 && distDeg <= 120) aspectVirupa = 30; // 3rd-4th band
+      else if (distDeg >= 120 && distDeg <= 150) aspectVirupa = 30; // 5th
+      else if (distDeg >= 240 && distDeg <= 300) aspectVirupa = 45; // 9th-10th band
       const distH = ((p.rashiIndex - other.rashiIndex + 12) % 12) + 1;
-      const aspects = getAspectsForPlanet(other.id);
-      if (aspects.includes(distH)) {
-        drikNet += other.nature === 'शुभ' ? 14 : -10;
+      if (getAspectsForPlanet(other.id, rahuKetuTradition).includes(distH)) aspectVirupa = 60;
+      if (aspectVirupa > 0) {
+        drikNet += (other.nature === 'शुभ' ? 1 : -1) * (aspectVirupa / 4);
       }
     }
     const drikBala = Number(Math.max(-30, Math.min(45, drikNet)).toFixed(1));
@@ -650,7 +723,7 @@ export function computeSpecialCharts(
     let bhavaDrishti = 0;
     for (const p of planets) {
       const distH = ((h.signIndex - p.rashiIndex + 12) % 12) + 1;
-      if (getAspectsForPlanet(p.id).includes(distH)) {
+      if (getAspectsForPlanet(p.id, rahuKetuTradition).includes(distH)) {
         bhavaDrishti += p.nature === 'शुभ' ? 22 : -14;
       }
     }
@@ -675,7 +748,7 @@ export function computeSpecialCharts(
 
   // Graha Drishti & Bhava Drishti Matrices
   const grahaDrishtiMatrix = planets.map((p) => {
-    const offsets = getAspectsForPlanet(p.id);
+    const offsets = getAspectsForPlanet(p.id, rahuKetuTradition);
     const aspectedHouses = offsets.map((off) => ((p.house + off - 2) % 12) + 1);
     const aspectedPlanets = planets
       .filter((other) => other.id !== p.id && aspectedHouses.includes(other.house))
@@ -693,7 +766,7 @@ export function computeSpecialCharts(
     let maleficAspectCount = 0;
     for (const p of planets) {
       const distH = ((h.signIndex - p.rashiIndex + 12) % 12) + 1;
-      if (getAspectsForPlanet(p.id).includes(distH)) {
+      if (getAspectsForPlanet(p.id, rahuKetuTradition).includes(distH)) {
         if (p.nature === 'शुभ') beneficAspectCount++;
         else maleficAspectCount++;
       }
@@ -721,9 +794,15 @@ export function computeSpecialCharts(
   };
 }
 
-export function getAspectsForPlanet(id: GrahaId): number[] {
+export function getAspectsForPlanet(
+  id: GrahaId,
+  rahuKetuAspects: RahuKetuAspectTradition = 'parashari_5_7_9'
+): number[] {
   if (id === 'Mangal') return [4, 7, 8];
-  if (id === 'Guru' || id === 'Rahu' || id === 'Ketu') return [5, 7, 9];
+  if (id === 'Guru') return [5, 7, 9];
+  if (id === 'Rahu' || id === 'Ketu') {
+    return rahuKetuAspects === 'seventh_only' ? [7] : [5, 7, 9];
+  }
   if (id === 'Shani') return [3, 7, 10];
   return [7];
 }
@@ -740,35 +819,129 @@ const VIMSHOTTARI_SEQ: { id: GrahaId; nameHi: string; nameEn: string; years: num
   { id: 'Budha', nameHi: 'बुध', nameEn: 'Mercury', years: 17 },
 ];
 
-export function attachPratyantardasha(mahadashas: MahadashaPeriod[], refDate: Date): MahadashaPeriod[] {
-  const refIso = refDate.toISOString().slice(0, 10);
+export function computePranaPeriods(
+  sookshma: { lordId: string; startMs?: number; endMs?: number; startDate: string; endDate: string },
+  refDate: Date
+): PranaPeriod[] {
+  const startMs = sookshma.startMs ?? Date.parse(`${sookshma.startDate}T00:00:00Z`);
+  const endMs = sookshma.endMs ?? Date.parse(`${sookshma.endDate}T00:00:00Z`);
+  const totalMs = Math.max(60000, endMs - startMs);
+  const startIdx = Math.max(0, VIMSHOTTARI_SEQ.findIndex((x) => x.id === sookshma.lordId));
+  const refMs = refDate.getTime();
+  let cursorMs = startMs;
+  const pranas: PranaPeriod[] = [];
+
+  for (let i = 0; i < 9; i++) {
+    const item = VIMSHOTTARI_SEQ[(startIdx + i) % 9];
+    const spanMs = totalMs * (item.years / 120);
+    const pEndMs = i === 8 ? endMs : cursorMs + spanMs;
+    pranas.push({
+      lordId: item.id,
+      lordNameHi: item.nameHi,
+      lordNameEn: item.nameEn,
+      startDate: new Date(cursorMs).toISOString().slice(0, 10),
+      endDate: new Date(pEndMs).toISOString().slice(0, 10),
+      startMs: cursorMs,
+      endMs: pEndMs,
+      durationDays: Number((spanMs / 86400000).toFixed(2)),
+      isCurrent: refMs >= cursorMs && refMs < pEndMs,
+    });
+    cursorMs = pEndMs;
+  }
+  return pranas;
+}
+
+export function computeSookshmaPeriods(
+  pd: { lordId: string; startMs?: number; endMs?: number; startDate: string; endDate: string },
+  refDate: Date,
+  includePranas = false
+): SookshmaPeriod[] {
+  const startMs = pd.startMs ?? Date.parse(`${pd.startDate}T00:00:00Z`);
+  const endMs = pd.endMs ?? Date.parse(`${pd.endDate}T00:00:00Z`);
+  const totalMs = Math.max(60000, endMs - startMs);
+  const startIdx = Math.max(0, VIMSHOTTARI_SEQ.findIndex((x) => x.id === pd.lordId));
+  const refMs = refDate.getTime();
+  let cursorMs = startMs;
+  const sookshmas: SookshmaPeriod[] = [];
+
+  for (let i = 0; i < 9; i++) {
+    const item = VIMSHOTTARI_SEQ[(startIdx + i) % 9];
+    const spanMs = totalMs * (item.years / 120);
+    const sEndMs = i === 8 ? endMs : cursorMs + spanMs;
+    const isCurrent = refMs >= cursorMs && refMs < sEndMs;
+    const sObj: SookshmaPeriod = {
+      lordId: item.id,
+      lordNameHi: item.nameHi,
+      lordNameEn: item.nameEn,
+      startDate: new Date(cursorMs).toISOString().slice(0, 10),
+      endDate: new Date(sEndMs).toISOString().slice(0, 10),
+      startMs: cursorMs,
+      endMs: sEndMs,
+      durationDays: Number((spanMs / 86400000).toFixed(2)),
+      isCurrent,
+    };
+    if (includePranas || isCurrent) {
+      sObj.pranas = computePranaPeriods(sObj, refDate);
+    }
+    sookshmas.push(sObj);
+    cursorMs = sEndMs;
+  }
+  return sookshmas;
+}
+
+export function attachPratyantardasha(
+  mahadashas: MahadashaPeriod[],
+  refDate: Date,
+  daysPerYear = 365.2425
+): MahadashaPeriod[] {
+  const refMs = refDate.getTime();
   return mahadashas.map((md) => ({
     ...md,
     antardashas: md.antardashas.map((ad) => {
-      const adStart = new Date(`${ad.startDate}T00:00:00Z`);
-      const adEnd = new Date(`${ad.endDate}T00:00:00Z`);
-      const adTotalDays = Math.max(1, (adEnd.getTime() - adStart.getTime()) / 86400000);
-      const startIdx = VIMSHOTTARI_SEQ.findIndex((x) => x.id === ad.lordId);
-      let cursor = adStart;
+      const adStartMs = ad.startMs ?? Date.parse(`${ad.startDate}T00:00:00Z`);
+      const adEndMs = ad.endMs ?? Date.parse(`${ad.endDate}T00:00:00Z`);
+      const adSeqItem = VIMSHOTTARI_SEQ.find((x) => x.id === ad.lordId);
+      const theoreticalSpanMs =
+        ad.endMs !== undefined && adSeqItem
+          ? ((md.yearsTotal * adSeqItem.years) / 120) * daysPerYear * 86400000
+          : Math.max(86400000, adEndMs - adStartMs);
+      const theoreticalStartMs = adEndMs - theoreticalSpanMs;
+
+      const startIdx = Math.max(0, VIMSHOTTARI_SEQ.findIndex((x) => x.id === ad.lordId));
+      let cursorMs = theoreticalStartMs;
       const pratyantardashas: PratyantardashaPeriod[] = [];
+
       for (let i = 0; i < 9; i++) {
         const item = VIMSHOTTARI_SEQ[(startIdx + i) % 9];
-        const days = adTotalDays * (item.years / 120);
-        const end = i === 8 ? adEnd : new Date(cursor.getTime() + days * 86400000);
-        const sIso = cursor.toISOString().slice(0, 10);
-        const eIso = end.toISOString().slice(0, 10);
-        pratyantardashas.push({
-          lordId: item.id,
-          lordNameHi: item.nameHi,
-          lordNameEn: item.nameEn,
-          startDate: sIso,
-          endDate: eIso,
-          durationDays: Math.max(1, Math.round(days)),
-          isCurrent: refIso >= sIso && refIso <= eIso,
-          sookshmaStartPreview: item.nameHi,
-        });
-        cursor = end;
+        const spanMs = theoreticalSpanMs * (item.years / 120);
+        const pdEndMs = i === 8 ? adEndMs : cursorMs + spanMs;
+
+        // Skip Pratyantardasha that finished completely before clamped birth start
+        if (pdEndMs > adStartMs) {
+          const clampedStartMs = Math.max(cursorMs, adStartMs);
+          const sIso = new Date(clampedStartMs).toISOString().slice(0, 10);
+          const eIso = new Date(pdEndMs).toISOString().slice(0, 10);
+          const isCurrent = refMs >= clampedStartMs && refMs < pdEndMs;
+          const pdObj: PratyantardashaPeriod = {
+            lordId: item.id,
+            lordNameHi: item.nameHi,
+            lordNameEn: item.nameEn,
+            startDate: sIso,
+            endDate: eIso,
+            startMs: clampedStartMs,
+            endMs: pdEndMs,
+            durationDays: Math.max(0.5, Number(((pdEndMs - clampedStartMs) / 86400000).toFixed(1))),
+            isCurrent,
+            sookshmaStartPreview: item.nameHi,
+          };
+          if (ad.isCurrent || isCurrent) {
+            pdObj.sookshmas = computeSookshmaPeriods(pdObj, refDate, isCurrent);
+          }
+          pratyantardashas.push(pdObj);
+        }
+        cursorMs = pdEndMs;
       }
+
       return {
         ...ad,
         pratyantardashas,
@@ -1019,21 +1192,32 @@ export function computeExpandedYogasAndDoshas(
       (mangal.house === 4 && [0, 7].includes(mangal.rashiIndex)) ||
       (mangal.house === 7 && [9, 3].includes(mangal.rashiIndex)) ||
       guru.house === mangal.house;
+    const isCancelled = m.present && isCancelBySign;
     result[manglikIdx] = {
       ...m,
       titleEn: 'Mangal Dosha (Kuja Dosha)',
-      cancelled: m.present && isCancelBySign,
+      cancelled: isCancelled,
+      statusType: !m.present ? 'absent' : isCancelled ? 'cancelled' : 'full',
+      statusLabelEn: !m.present ? 'Absent' : isCancelled ? 'Cancelled / Mitigated' : 'Present',
       exceptionsOrCancellationsHi: m.present
         ? isCancelBySign
           ? 'स्वराशि/उच्च या शुभ गुरु के प्रभाव अथवा विशेष भाव परिहार नियम से मंगल दोष का तीव्र प्रभाव स्वतः शांत/परिहार हो रहा है।'
           : 'विवाह मिलान के समय वर-वधू की कुंडली में सप्तम भाव, सप्तमेश और दोनों कुंडलियों में मंगल-शनि संतुलन देखना आवश्यक है।'
         : 'लग्न व चंद्र कुंडली के प्रमुख दोष स्थानों में मंगल नहीं हैं।',
+      exceptionsOrCancellationsEn: m.present
+        ? isCancelBySign
+          ? 'Own/exalted Mars or benefic Jupiter association/house-exception neutralizes harsh Kuja Dosha.'
+          : 'Compare 7th house/lord and Mars-Saturn balance across both charts during compatibility matching.'
+        : 'Mars is absent from Lagna Manglik houses.',
     };
   }
 
   // Neech Bhang Raj Yoga
   const debilitated = planets.filter((p) => p.dignity === 'नीच');
   const neechBhangDetails: string[] = [];
+  const neechBhangDetailsEn: string[] = [];
+  const nbPlanets = new Set<string>();
+  const nbHouses = new Set<number>();
   for (const dp of debilitated) {
     const signLord = getP(RASHI_META[dp.rashiIndex].lordId);
     const exaltLordSign = EXALT[dp.id];
@@ -1044,6 +1228,10 @@ export function computeExpandedYogasAndDoshas(
       (exaltSignLord !== null && [1, 4, 7, 10].includes(exaltSignLord.house));
     if (cancelledByKendra) {
       neechBhangDetails.push(`${dp.nameHi} (नीच राशि ${dp.rashiNameHi}) का स्वामी ${signLord.nameHi} केंद्र/युति में होने से नीच भंग हो रहा है`);
+      neechBhangDetailsEn.push(`${dp.nameEn} (debilitated in ${RASHI_META[dp.rashiIndex].nameEn}) gains Neech Bhang via ${signLord.nameEn}`);
+      nbPlanets.add(dp.id);
+      nbPlanets.add(signLord.id);
+      nbHouses.add(dp.house);
     }
   }
   result.push({
@@ -1052,16 +1240,29 @@ export function computeExpandedYogasAndDoshas(
     titleEn: 'Neech Bhang Raj Yoga',
     category: 'राजयोग',
     present: neechBhangDetails.length > 0,
+    statusType: neechBhangDetails.length > 0 ? 'full' : debilitated.length > 0 ? 'partial' : 'absent',
     statusLabelHi: neechBhangDetails.length > 0 ? 'नीच भंग राजयोग उपस्थित' : 'अनुपस्थित',
+    statusLabelEn: neechBhangDetails.length > 0 ? 'Present (Cancellation Raj Yoga)' : 'Absent',
     severityOrStrengthHi: neechBhangDetails.length > 0 ? 'संघर्ष के बाद उच्च शिखर' : 'सामान्य',
+    severityOrStrengthEn: neechBhangDetails.length > 0 ? 'Rise After Struggles' : 'Not Formed',
     explanationHi: neechBhangDetails.length > 0
       ? `${neechBhangDetails.join(' तथा ')}। यह योग प्रारंभिक संघर्ष के बाद अचानक बड़ी उन्नति और असाधारण सफलता देता है।`
       : debilitated.length > 0
         ? `${debilitated.map((d) => d.nameHi).join(', ')} नीच राशि में हैं किंतु पारंपरिक नीच-भंग शर्त आंशिक/अपूर्ण है।`
         : 'कुंडली में कोई भी ग्रह नीच राशि में नहीं है।',
+    explanationEn: neechBhangDetails.length > 0
+      ? `${neechBhangDetailsEn.join('; ')}. Debilitation cancels into resilience and remarkable later-stage achievement.`
+      : debilitated.length > 0
+        ? `${debilitated.map((d) => d.nameEn).join(', ')} is debilitated without full Kendra/exaltation lord cancellation.`
+        : 'No planet is placed in its debilitation sign.',
     remedyOrGuidanceHi: neechBhangDetails.length > 0
       ? 'अनुभव बढ़ने के साथ-साथ यह ग्रह अत्यंत मजबूत परिणाम देता है; धैर्य बनाए रखें।'
       : 'ग्रहों की मूल राशि स्थिति संतुलित है।',
+    remedyOrGuidanceEn: neechBhangDetails.length > 0
+      ? 'Maturity and persistence unlock strong positive turnarounds from this planet.'
+      : 'Planetary signs remain free of debilitation.',
+    involvedPlanets: Array.from(nbPlanets),
+    involvedHouses: Array.from(nbHouses),
   });
 
   // Dharma-Karmadhipati Yoga (9th & 10th lords conjunct, aspecting or exchanging)
@@ -1079,37 +1280,60 @@ export function computeExpandedYogasAndDoshas(
     titleEn: 'Dharma-Karmadhipati Raj Yoga',
     category: 'राजयोग',
     present: hasDharmaKarma,
+    statusType: hasDharmaKarma ? 'full' : 'absent',
     statusLabelHi: hasDharmaKarma ? 'प्रमुख राजयोग उपस्थित' : 'अनुपस्थित',
+    statusLabelEn: hasDharmaKarma ? 'Present' : 'Absent',
     severityOrStrengthHi: hasDharmaKarma ? 'अत्यंत श्रेष्ठ' : 'सामान्य',
+    severityOrStrengthEn: hasDharmaKarma ? 'Supreme Career & Fortune' : 'Not Formed',
     explanationHi: hasDharmaKarma
       ? `नवमेश (${l9.nameHi}) और दशमेश (${l10.nameHi}) के मध्य ${dkExchange ? 'परिवर्तन' : dkConjunct ? 'युति' : 'समसप्तक दृष्टि'} संबंध है। यह भाग्य और कर्म का सर्वोच्च संगम है।`
       : `नवमेश ${l9.nameHi} (${l9.house}वें) व दशमेश ${l10.nameHi} (${l10.house}वें) स्वतंत्र रूप से फल दे रहे हैं।`,
+    explanationEn: hasDharmaKarma
+      ? `9th lord (${l9.nameEn}) and 10th lord (${l10.nameEn}) form a ${dkExchange ? 'sign exchange' : dkConjunct ? 'conjunction' : 'mutual aspect'}, uniting fortune and career.`
+      : `9th lord ${l9.nameEn} (H${l9.house}) and 10th lord ${l10.nameEn} (H${l10.house}) operate independently.`,
     remedyOrGuidanceHi: hasDharmaKarma
       ? 'नौकरी, प्रशासन, नेतृत्व या प्रतिष्ठा से जुड़े क्षेत्रों में भाग्य का विशेष सहयोग मिलता है।'
       : '9वें व 10वें भाव के स्वामियों की दशा में अलग-अलग उन्नति के अवसर आते हैं।',
+    remedyOrGuidanceEn: hasDharmaKarma
+      ? 'Ethical leadership, administration, and long-term career ambition are strongly favored.'
+      : '9th and 10th lord periods bring independent fortune and career milestones.',
+    involvedPlanets: hasDharmaKarma ? [l9.id, l10.id] : [],
+    involvedHouses: hasDharmaKarma ? Array.from(new Set([l9.house, l10.house])) : [],
   });
 
-  // Lakshmi Yoga (9th lord strong in Kendra/Trikona/Own/Exalt & Venus strong)
+  // Lakshmi Yoga (9th lord strong in Kendra/Trikona/Own/MoolTrikona/Exalt & Venus strong)
   const hasLakshmiYoga =
-    ['उच्च', 'स्वराशि'].includes(l9.dignity) &&
+    ['उच्च', 'मूलत्रिकोण', 'स्वराशि'].includes(l9.dignity) &&
     [1, 4, 5, 7, 9, 10].includes(l9.house) &&
-    ['उच्च', 'स्वराशि', 'मित्र राशि'].includes(shukra.dignity);
+    ['उच्च', 'मूलत्रिकोण', 'स्वराशि', 'मित्र राशि'].includes(shukra.dignity);
   result.push({
     id: 'lakshmi-yoga',
     titleHi: 'लक्ष्मी योग',
     titleEn: 'Lakshmi Yoga',
     category: 'शुभ योग',
     present: hasLakshmiYoga,
+    statusType: hasLakshmiYoga ? 'full' : 'absent',
     statusLabelHi: hasLakshmiYoga ? 'लक्ष्मी योग उपस्थित' : 'आंशिक/अनुपस्थित',
+    statusLabelEn: hasLakshmiYoga ? 'Present' : 'Absent / Partial',
     severityOrStrengthHi: hasLakshmiYoga ? 'धन एवं वैभव कारक' : 'सामान्य',
+    severityOrStrengthEn: hasLakshmiYoga ? 'Abundance & Grace' : 'Not Formed',
     explanationHi: hasLakshmiYoga
       ? `नवमेश ${l9.nameHi} शुभ केंद्र/त्रिकोण में स्व/उच्च राशि में हैं तथा शुक्र (${shukra.rashiNameHi}) भी बली हैं। यह दीर्घकालीन समृद्धि व ऐश्वर्य का संकेत है।`
       : `धन व भाग्य के लिए नवमेश ${l9.nameHi} (${l9.dignity}) और शुक्र (${shukra.dignity}) के बल का विश्लेषण किया जाता है।`,
+    explanationEn: hasLakshmiYoga
+      ? `Strong 9th lord ${l9.nameEn} in Kendra/Trikona paired with dignified Venus (${VARGA_DIGNITY_EN[shukra.dignity]}) creates Lakshmi Yoga for prosperity and refinement.`
+      : `Evaluated via 9th lord ${l9.nameEn} (${VARGA_DIGNITY_EN[l9.dignity]}) and Venus (${VARGA_DIGNITY_EN[shukra.dignity]}).`,
     remedyOrGuidanceHi: 'सद्व्यवहार, दान और शुक्रवार के शुभ संकल्पों से आर्थिक स्थिरता बढ़ती है।',
+    remedyOrGuidanceEn: 'Generosity, integrity, and steady financial habits sustain prosperity.',
+    involvedPlanets: hasLakshmiYoga ? Array.from(new Set([l9.id, 'Shukra'])) : [],
+    involvedHouses: hasLakshmiYoga ? Array.from(new Set([l9.house, shukra.house])) : [],
   });
 
   // Parivartan Yoga (Mutual sign exchange between any two planets)
   const parivartans: string[] = [];
+  const parivartanEn: string[] = [];
+  const pvPlanets = new Set<string>();
+  const pvHouses = new Set<number>();
   for (let i = 0; i < planets.length; i++) {
     for (let j = i + 1; j < planets.length; j++) {
       const a = planets[i];
@@ -1117,23 +1341,39 @@ export function computeExpandedYogasAndDoshas(
       if (a.id === 'Rahu' || a.id === 'Ketu' || b.id === 'Rahu' || b.id === 'Ketu') continue;
       if (OWN[a.id].includes(b.rashiIndex) && OWN[b.id].includes(a.rashiIndex)) {
         parivartans.push(`${a.nameHi} (${a.house}वाँ) ↔ ${b.nameHi} (${b.house}वाँ)`);
+        parivartanEn.push(`${a.nameEn} (H${a.house}) ↔ ${b.nameEn} (H${b.house})`);
+        pvPlanets.add(a.id);
+        pvPlanets.add(b.id);
+        pvHouses.add(a.house);
+        pvHouses.add(b.house);
       }
     }
   }
   result.push({
     id: 'parivartan-yoga',
     titleHi: 'राशि परिवर्तन योग',
-    titleEn: 'Parivartan Yoga',
+    titleEn: 'Parivartan Yoga (Mutual Exchange)',
     category: 'शुभ योग',
     present: parivartans.length > 0,
+    statusType: parivartans.length > 0 ? 'full' : 'absent',
     statusLabelHi: parivartans.length > 0 ? 'परिवर्तन योग उपस्थित' : 'अनुपस्थित',
+    statusLabelEn: parivartans.length > 0 ? 'Present' : 'Absent',
     severityOrStrengthHi: parivartans.length > 0 ? 'अत्यंत प्रभावशाली' : 'सामान्य',
+    severityOrStrengthEn: parivartans.length > 0 ? 'Highly Potent' : 'Not Formed',
     explanationHi: parivartans.length > 0
       ? `आपकी कुंडली में ${parivartans.join(', ')} के मध्य राशि विनिमय हो रहा है। दोनों भाव अपने-अपने फल अत्यंत मजबूती से देते हैं।`
       : 'किन्हीं दो ग्रहों के बीच परस्पर स्वराशि विनिमय नहीं है।',
+    explanationEn: parivartans.length > 0
+      ? `Mutual sign exchange (${parivartanEn.join(', ')}) empowers both houses like own-sign strength.`
+      : 'No mutual sign exchange between planets.',
     remedyOrGuidanceHi: parivartans.length > 0
       ? 'इन दोनों ग्रहों की दशा/अंतर्दशा जीवन में महत्वपूर्ण मोड़ लेकर आती है।'
       : 'ग्रह अपने भाव के अनुसार नियमित फल देते हैं।',
+    remedyOrGuidanceEn: parivartans.length > 0
+      ? 'Dashas involving the exchanging planets often trigger decisive turning points.'
+      : 'Planets express results directly through their placed signs.',
+    involvedPlanets: Array.from(pvPlanets),
+    involvedHouses: Array.from(pvHouses),
   });
 
   // Kemadruma Yoga + Cancellation Check
@@ -1153,19 +1393,31 @@ export function computeExpandedYogasAndDoshas(
     category: 'अन्य योग',
     present: kemadrumaRaw,
     cancelled: kemadrumaCancelled,
+    statusType: !kemadrumaRaw ? 'absent' : kemadrumaCancelled ? 'cancelled' : 'full',
     statusLabelHi: !kemadrumaRaw
       ? 'अनुपस्थित (चंद्र सुरक्षित)'
       : kemadrumaCancelled
         ? 'उपस्थित किंतु भंग (Cancelled)'
         : 'केमद्रुम योग उपस्थित',
+    statusLabelEn: !kemadrumaRaw ? 'Absent (Moon Supported)' : kemadrumaCancelled ? 'Cancelled' : 'Present',
     severityOrStrengthHi: !kemadrumaRaw || kemadrumaCancelled ? 'सामान्य / भंग' : 'मनोबल हेतु उपाय योग्य',
+    severityOrStrengthEn: !kemadrumaRaw || kemadrumaCancelled ? 'Neutralized / Safe' : 'Mindfulness Advisable',
     explanationHi: !kemadrumaRaw
       ? 'चंद्रमा के 2रे या 12वें भाव में ग्रह स्थित हैं, अतः केमद्रुम योग नहीं बन रहा।'
       : kemadrumaCancelled
         ? 'चंद्र के अगल-बगल ग्रह न होने के बावजूद केंद्र स्थिति/युति के कारण केमद्रुम भंग हो रहा है।'
         : 'चंद्र से द्वितीय व द्वादश भाव खाली होने से कभी-कभी एकाकीपन या मानसिक अस्थिरता महसूस हो सकती है।',
+    explanationEn: !kemadrumaRaw
+      ? 'Planets flank the Moon in 2nd/12th signs, so Kemadruma Yoga does not form.'
+      : kemadrumaCancelled
+        ? 'Adjacent signs from Moon are empty, but Kendra placement or conjunction cancels Kemadruma.'
+        : 'Empty 2nd and 12th signs from Moon can bring occasional emotional solitude unless balanced.',
     remedyOrGuidanceHi: 'सोमवार को शिव अभिषेक, ध्यान और सकारात्मक संगति मानसिक शक्ति को प्रबल बनाती है।',
+    remedyOrGuidanceEn: 'Meditation, supportive company, and Monday mindfulness calm lunar fluctuations.',
     exceptionsOrCancellationsHi: kemadrumaCancelled ? 'केंद्र में चंद्र या युति द्वारा केमद्रुम भंग सिद्ध होता है।' : undefined,
+    exceptionsOrCancellationsEn: kemadrumaCancelled ? 'Cancelled via Moon in Kendra or planetary conjunction.' : undefined,
+    involvedPlanets: ['Chandra'],
+    involvedHouses: [chandra.house],
   });
 
   // Pitra Dosha (Sun or 9th house/lord afflicted by Rahu/Ketu/Saturn)
@@ -1180,14 +1432,25 @@ export function computeExpandedYogasAndDoshas(
     titleEn: 'Pitra Dosha Check',
     category: 'दोष',
     present: pitraPresent,
+    statusType: pitraPresent ? 'full' : 'absent',
     statusLabelHi: pitraPresent ? 'पितृ दोष संकेत उपस्थित' : 'दोष अनुपस्थित',
+    statusLabelEn: pitraPresent ? 'Present (Indication)' : 'Absent',
     severityOrStrengthHi: pitraPresent ? 'सामान्य से मध्यम' : 'शुभ',
+    severityOrStrengthEn: pitraPresent ? 'Mild to Moderate' : 'Clear',
     explanationHi: pitraPresent
       ? 'सूर्य अथवा नवम भाव पर राहु/केतु/शनि के प्रभाव से पितृ-ऋण या पारिवारिक कार्य-विलंब के संकेत मिलते हैं।'
       : 'सूर्य व नवम भाव राहु-केतु युति से मुक्त हैं, अतः पितृ दोष नहीं बन रहा।',
+    explanationEn: pitraPresent
+      ? 'Affliction to the Sun or 9th house by Rahu/Ketu/Saturn indicates ancestral karmic attention.'
+      : 'Sun and 9th house are free from nodal/Saturn eclipse combinations.',
     remedyOrGuidanceHi: pitraPresent
       ? 'अमावस्या पर दान, पितृ तर्पण, सूर्य को अर्घ्य और बड़ों का सम्मान करने से यह प्रभाव शांत होता है।'
       : 'सूर्य को नियमित जल अर्पण सदैव लाभकारी रहता है।',
+    remedyOrGuidanceEn: pitraPresent
+      ? 'Respect for elders, Amavasya charity, and morning Sun water offerings harmonize this factor.'
+      : 'Morning Sun gratitude continues to keep ancestral blessings strong.',
+    involvedPlanets: pitraPresent ? ['Surya', 'Rahu', 'Shani'] : ['Surya'],
+    involvedHouses: [surya.house, 9],
   });
 
   // Grahan Dosha (Sun or Moon with Rahu or Ketu)
@@ -1199,12 +1462,23 @@ export function computeExpandedYogasAndDoshas(
     titleEn: 'Grahan Dosha (Eclipse Check)',
     category: 'दोष',
     present: sunGrahan || moonGrahan,
+    statusType: sunGrahan || moonGrahan ? 'full' : 'absent',
     statusLabelHi: sunGrahan || moonGrahan ? 'ग्रहण योग उपस्थित' : 'अनुपस्थित',
+    statusLabelEn: sunGrahan || moonGrahan ? 'Present' : 'Absent',
     severityOrStrengthHi: sunGrahan || moonGrahan ? 'ध्यान देने योग्य' : 'शुभ',
+    severityOrStrengthEn: sunGrahan || moonGrahan ? 'Needs Awareness' : 'Clear',
     explanationHi: sunGrahan || moonGrahan
       ? `${sunGrahan ? 'सूर्य ' : ''}${sunGrahan && moonGrahan ? 'एवं ' : ''}${moonGrahan ? 'चंद्र ' : ''}राहु या केतु के साथ एक ही राशि में हैं। इससे आत्मविश्वास या मन में उतार-चढ़ाव आ सकता है।`
       : 'सूर्य व चंद्र दोनों राहु-केतु युति से पूर्णतः मुक्त हैं।',
+    explanationEn: sunGrahan || moonGrahan
+      ? `${sunGrahan ? 'Sun ' : ''}${sunGrahan && moonGrahan ? 'and ' : ''}${moonGrahan ? 'Moon ' : ''}share a sign with Rahu or Ketu, creating eclipse sensitivity.`
+      : 'Both Sun and Moon are completely free of Rahu/Ketu conjunction.',
     remedyOrGuidanceHi: 'गायत्री मंत्र जप व महामृत्युंजय स्मरण से मानसिक स्पष्टता बढ़ती है।',
+    remedyOrGuidanceEn: 'Gayatri mantra and calm breathing maintain mental clarity.',
+    involvedPlanets: [
+      ...(sunGrahan ? ['Surya'] : []),
+      ...(moonGrahan ? ['Chandra'] : []),
+    ],
   });
 
   // Shrapit Dosha (Saturn + Rahu conjunct)
@@ -1215,12 +1489,21 @@ export function computeExpandedYogasAndDoshas(
     titleEn: 'Shrapit Dosha (Saturn-Rahu)',
     category: 'दोष',
     present: shrapit,
+    statusType: shrapit ? 'full' : 'absent',
     statusLabelHi: shrapit ? `${shani.house}वें भाव में उपस्थित` : 'अनुपस्थित',
+    statusLabelEn: shrapit ? `Present (House ${shani.house})` : 'Absent',
     severityOrStrengthHi: shrapit ? 'धैर्य व सेवा से शांत' : 'शुभ',
+    severityOrStrengthEn: shrapit ? 'Patience & Service Remedy' : 'Clear',
     explanationHi: shrapit
       ? `शनि और राहु एक साथ ${shani.rashiNameHi} (${shani.house}वाँ भाव) में हैं। परिश्रम के परिणाम मिलने में विलंब हो सकता है, परंतु स्थायी मेहनत सफलता दिलाती है।`
       : 'शनि व राहु की युति कुंडली में नहीं बन रही।',
+    explanationEn: shrapit
+      ? `Saturn and Rahu conjoin in ${RASHI_META[shani.rashiIndex].nameEn} (house ${shani.house}), testing patience before yielding solid outcomes.`
+      : 'Saturn and Rahu do not occupy the same sign.',
     remedyOrGuidanceHi: 'हनुमान चालीसा पाठ, शनिवार को छाया-दान व अनुशासित दिनचर्या श्रेष्ठ उपाय हैं।',
+    remedyOrGuidanceEn: 'Consistent discipline, ethical service, and Saturday Hanuman Chalisa harmonize this combination.',
+    involvedPlanets: shrapit ? ['Shani', 'Rahu'] : [],
+    involvedHouses: shrapit ? [shani.house] : [],
   });
 
   return result;

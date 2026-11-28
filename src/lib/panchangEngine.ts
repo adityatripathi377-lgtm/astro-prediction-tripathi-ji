@@ -515,6 +515,10 @@ export function calculatePanchang(params: {
   city: CityOption;
   sunSiderealLon?: number;
   moonSiderealLon?: number;
+  yesterdaySunSiderealLon?: number;
+  sunriseUtc?: Date;
+  sunsetUtc?: Date;
+  nextSunriseUtc?: Date;
   ayanamsaName?: string;
   ayanamsaFormatted?: string;
 }): PanchangReport {
@@ -526,18 +530,22 @@ export function calculatePanchang(params: {
   const noonLocalUtc = localDateTimeToUTC(dateIso, '12:00:00', tz);
   const observer = new Astronomy.Observer(city.latitude, city.longitude, 0);
 
-  const sunriseAstro = Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, +1, sunriseSearchUtc, 1);
-  const sunriseDate = sunriseAstro ? sunriseAstro.date : localDateTimeToUTC(dateIso, '06:00:00', tz);
+  const sunriseDate =
+    params.sunriseUtc ??
+    Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, +1, sunriseSearchUtc, 1)?.date ??
+    localDateTimeToUTC(dateIso, '06:00:00', tz);
 
-  const sunsetAstro = Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, -1, sunriseDate, 1);
-  const sunsetDate = sunsetAstro ? sunsetAstro.date : localDateTimeToUTC(dateIso, '18:00:00', tz);
+  const sunsetDate =
+    params.sunsetUtc ??
+    Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, -1, sunriseDate, 1)?.date ??
+    localDateTimeToUTC(dateIso, '18:00:00', tz);
 
   const nextDayIso = addDaysIso(dateIso, 1);
   const nextSunriseSearchUtc = localDateTimeToUTC(nextDayIso, '04:00:00', tz);
-  const nextSunriseAstro = Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, +1, nextSunriseSearchUtc, 1);
-  const nextSunriseDate = nextSunriseAstro
-    ? nextSunriseAstro.date
-    : new Date(sunriseDate.getTime() + 86400000);
+  const nextSunriseDate =
+    params.nextSunriseUtc ??
+    Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, +1, nextSunriseSearchUtc, 1)?.date ??
+    new Date(sunriseDate.getTime() + 86400000);
 
   // Moonrise & Moonset on this local calendar day
   const moonriseAstro = Astronomy.SearchRiseSet(Astronomy.Body.Moon, observer, +1, earlyLocalUtc, 1.05);
@@ -567,7 +575,10 @@ export function calculatePanchang(params: {
 
   // Yesterday's sunrise Sun longitude for Sankranti detection
   const yestRef = Astronomy.MakeTime(new Date(sunriseDate.getTime() - 86400000));
-  const yestSunLon = normalizeDeg(Astronomy.SunPosition(yestRef).elon - getLahiriAyanamsaDeg(yestRef));
+  const yestSunLon =
+    params.yesterdaySunSiderealLon !== undefined
+      ? normalizeDeg(params.yesterdaySunSiderealLon)
+      : normalizeDeg(Astronomy.SunPosition(yestRef).elon - getLahiriAyanamsaDeg(yestRef));
   const sunSignToday = Math.floor(sunLon / 30);
   const sunSignYesterday = Math.floor(yestSunLon / 30);
 

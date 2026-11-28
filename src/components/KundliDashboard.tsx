@@ -1,14 +1,17 @@
 import React, { useRef, useState } from 'react';
 import {
-  Download,
-  BookmarkCheck,
+  ArrowLeft,
   Bookmark,
-  Trash2,
+  BookmarkCheck,
+  ChevronDown,
+  ChevronUp,
+  Download,
   Edit3,
-  Printer,
-  Mic,
   FileText,
+  Mic,
+  Printer,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { KundliChartSVG, type ChartStyle } from './KundliChartSVG';
 import { PlanetsAndHousesSection } from './PlanetsAndHousesSection';
@@ -17,23 +20,29 @@ import { DashaSection } from './DashaSection';
 import { YogasDoshasSection } from './YogasDoshasSection';
 import { LifeAreasSection } from './LifeAreasSection';
 import { AiPredictionSection } from './AiPredictionSection';
-import { RemediesSection } from './RemediesSection';
+import { RemediesSection, type RemedyCategoryTab } from './RemediesSection';
 import { DivisionalChartsSection } from './DivisionalChartsSection';
 import { SpecialChartsSection } from './SpecialChartsSection';
 import { TransitsAndVarshaphalSection } from './TransitsAndVarshaphalSection';
 import { PanchangSection } from './PanchangSection';
 import { PanchangCalendarSection } from './PanchangCalendarSection';
 import { LifePredictionBookSection } from './LifePredictionBookSection';
+import { CalculationTransparencySection } from './CalculationTransparencySection';
+import { FullReportDashboard } from './FullReportDashboard';
+import { PramanaAiSection } from './PramanaAiSection';
 import { PdfExportReport } from './PdfExportReport';
 import { ShareAppButton } from './ShareAppButton';
+import { GrahaDeepModal } from './GrahaDeepModal';
+import { AstrologerConsultStrip } from './AstrologerConsultStrip';
 import { exportKundliToPdf } from '../lib/pdfExport';
 import type { DashboardSection } from './Header';
-import type { AppSettings, KundliResult } from '../types/kundli';
+import type { AppSettings, DivisionId, GrahaId, KundliResult } from '../types/kundli';
 
 interface KundliDashboardProps {
   kundli: KundliResult;
   activeSection: DashboardSection;
   initialBookChapter?: number;
+  initialRemedyTab?: RemedyCategoryTab;
   settings: AppSettings;
   isSaved: boolean;
   onSelectSection: (sec: DashboardSection) => void;
@@ -60,13 +69,17 @@ const SECTION_TABS: { id: DashboardSection; hi: string; en: string }[] = [
   { id: 'lifebook', hi: '19-अध्याय फलादेश', en: 'Life Book (19 Ch)' },
   { id: 'remedies', hi: 'उपाय, रत्न व मंत्र', en: 'Remedies & Upay' },
   { id: 'ai', hi: 'AI भविष्यफल', en: 'AI Predictions' },
-  { id: 'pdf', hi: 'संपूर्ण PDF', en: 'PDF Report' },
+  { id: 'pramana_ai', hi: 'प्रमाण AI (सत्यता जाँच)', en: 'Pramana AI Audit' },
+  { id: 'transparency', hi: 'गणना ऑडिट व समय जाँच', en: 'Audit & Time Shift' },
+  { id: 'full_report', hi: '100–150 पृष्ठ रिपोर्ट', en: '100–150 Pg Report' },
+  { id: 'pdf', hi: 'त्वरित 4-पृष्ठ PDF', en: 'Quick 4-Pg PDF' },
 ];
 
 export const KundliDashboard: React.FC<KundliDashboardProps> = ({
   kundli,
   activeSection,
   initialBookChapter = 1,
+  initialRemedyTab = 'all',
   settings,
   isSaved,
   onSelectSection,
@@ -84,9 +97,23 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
   );
   const [selectedHouse, setSelectedHouse] = useState<number>(1);
   const [aiLifeTab, setAiLifeTab] = useState<'ai' | 'life'>('ai');
+  const [mobilePredTab, setMobilePredTab] = useState<'lifebook' | 'ai' | 'full_report'>('lifebook');
+  const [expandedMobileCards, setExpandedMobileCards] = useState<Record<string, boolean>>({
+    birth: true,
+    d1: true,
+    d9: true,
+  });
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [pdfMessage, setPdfMessage] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deepPlanetModal, setDeepPlanetModal] = useState<{
+    planetId: GrahaId;
+    vargaId?: DivisionId;
+  } | null>(null);
+
+  const toggleMobileCard = (key: string) => {
+    setExpandedMobileCards((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const pdfPageRefs = useRef<(HTMLDivElement | null)[]>([]);
 
@@ -170,12 +197,12 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 lg:pb-12 space-y-6">
+    <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 pb-28 lg:pb-12 space-y-5 sm:space-y-6">
       {/* Top Jatak Summary Banner + Actions */}
-      <section className="obsidian-card rounded-2xl p-5 sm:p-7">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pb-5 border-b border-[var(--ak-border)]">
-          <div>
-            <div className="text-xs font-medium text-[var(--ak-gold)]">
+      <section className="obsidian-card rounded-2xl p-4 sm:p-7">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-5 pb-4 sm:pb-5 border-b border-[var(--ak-border)]">
+          <div className="min-w-0">
+            <div className="text-[11px] sm:text-xs font-medium text-[var(--ak-gold)] truncate">
               {kundli.engineName} · {kundli.ayanamsaName} ({kundli.ayanamsaFormatted})
             </div>
             <h1 className="mt-1 text-2xl sm:text-3xl font-display font-bold text-[var(--ak-gold-champagne)]">
@@ -222,6 +249,15 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
             >
               <Mic className="w-4 h-4 text-[var(--ak-gold)]" />
               <span>Astro Vaani</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSelectSection('pramana_ai')}
+              className="min-h-[42px] px-3.5 py-2 rounded-xl obsidian-btn-outline text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Sparkles className="w-4 h-4 text-[var(--ak-gold)]" />
+              <span>{isEn ? 'Verify Evidence' : 'प्रमाण AI'}</span>
             </button>
 
             <button
@@ -362,10 +398,24 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
         </div>
       </section>
 
+      {/* Mobile Quick-Back Bar when inside a deep sub-section */}
+      {activeSection !== 'overview' && (
+        <div className="lg:hidden no-print">
+          <button
+            type="button"
+            onClick={() => onSelectSection('overview')}
+            className="min-h-[44px] px-4 py-2 rounded-xl obsidian-btn-outline text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4 text-[var(--ak-gold)]" />
+            <span>{isEn ? 'All 12 Kundli Cards (Overview)' : 'सभी 12 कुंडली कार्ड देखें'}</span>
+          </button>
+        </div>
+      )}
+
       {/* Horizontal Scrollable Dashboard Section Navigation */}
       <nav
         aria-label={isEn ? 'Kundli Modules' : 'कुंडली अनुभाग'}
-        className="flex items-center gap-2 overflow-x-auto pb-2 no-print"
+        className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 no-print"
       >
         {SECTION_TABS.map((tab) => {
           const isCurrent = activeSection === tab.id;
@@ -374,7 +424,7 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
               key={tab.id}
               type="button"
               onClick={() => onSelectSection(tab.id)}
-              className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 isCurrent ? 'obsidian-btn-gold' : 'obsidian-btn-outline'
               }`}
             >
@@ -387,6 +437,354 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
       {/* SECTION: OVERVIEW */}
       {activeSection === 'overview' && (
         <section className="space-y-6">
+          {/* =============================================================== */}
+          {/* MOBILE-FIRST 12-CARD EXPANDABLE KUNDLI DASHBOARD (< lg)         */}
+          {/* =============================================================== */}
+          <div className="lg:hidden space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--ak-border)]">
+              <div>
+                <h2 className="text-lg font-display font-bold text-[var(--ak-gold-champagne)]">
+                  {isEn ? 'Complete Kundli Dashboard' : 'संपूर्ण कुंडली अनुभाग'}
+                </h2>
+                <p className="text-xs text-[var(--ak-muted)]">
+                  {isEn ? 'Tap any card below to expand or collapse' : 'विस्तार से देखने के लिए किसी भी कार्ड पर टैप करें'}
+                </p>
+              </div>
+              {renderChartControls()}
+            </div>
+
+            {(
+              [
+                {
+                  key: 'birth',
+                  titleHi: '1. जन्म विवरण एवं अवकहड़ा चक्र',
+                  titleEn: '1. Birth Details & Avakahada',
+                  subtitleHi: `${bd.date} · ${bd.time} · ${bd.city.nameHi}`,
+                  subtitleEn: `${bd.date} · ${bd.time} · ${bd.city.nameEn}`,
+                },
+                {
+                  key: 'd1',
+                  titleHi: '2. लग्न कुंडली (D1)',
+                  titleEn: '2. Lagna Chart (D1)',
+                  subtitleHi: `उदय लग्न: ${ascendant.rashiNameHi} (${ascendant.degreeFormatted})`,
+                  subtitleEn: `Ascendant: ${ascendant.rashiNameHi} (${ascendant.degreeFormatted})`,
+                },
+                {
+                  key: 'd9',
+                  titleHi: '3. नवांश कुंडली (D9)',
+                  titleEn: '3. Navamsa Chart (D9)',
+                  subtitleHi: `नवांश लग्न: ${ascendant.navamsaRashiNameHi}`,
+                  subtitleEn: `Navamsa Lagna: ${ascendant.navamsaRashiNameHi}`,
+                },
+                {
+                  key: 'vargas',
+                  titleHi: '4. षोडशवर्ग एवं सभी D1–D60 चार्ट',
+                  titleEn: '4. Shodashvarga & All D1–D60 Charts',
+                  subtitleHi: '16 मुख्य वर्ग + D5 से D81 तक विभागीय चार्ट',
+                  subtitleEn: 'All 16 Shodashvarga & D5–D81 divisional charts',
+                },
+                {
+                  key: 'planets',
+                  titleHi: '5. ग्रह स्थिति (नवग्रह स्पष्ट)',
+                  titleEn: '5. Planetary Positions',
+                  subtitleHi: 'अंश, नक्षत्र, चरण, वक्री-अस्त व नवांश स्थिति',
+                  subtitleEn: 'Degrees, Nakshatra, Pada, Dignity & Aspects',
+                },
+                {
+                  key: 'houses',
+                  titleHi: '6. भाव विश्लेषण (12 भाव)',
+                  titleEn: '6. House Analysis (12 Bhavas)',
+                  subtitleHi: '12 भावों के स्वामी, राशि एवं स्थिति फल',
+                  subtitleEn: 'All 12 Bhavas, lords & house meanings',
+                },
+                {
+                  key: 'yogas',
+                  titleHi: '7. योग एवं दोष',
+                  titleEn: '7. Yogas & Doshas',
+                  subtitleHi: 'मांगलिक, कालसर्प, पंच महापुरुष व राजयोग',
+                  subtitleEn: 'Manglik, Kaal Sarp, Rajyogas & cancellations',
+                },
+                {
+                  key: 'ashtakvarga',
+                  titleHi: '8. अष्टकवर्ग (337 बिंदु)',
+                  titleEn: '8. Ashtakvarga (337 Bindus)',
+                  subtitleHi: `सर्वाष्टकवर्ग कुल ${kundli.ashtakvarga.grandTotal} बिंदु व भिन्नाष्टकवर्ग`,
+                  subtitleEn: `Sarvashtakvarga ${kundli.ashtakvarga.grandTotal} bindus & BAV`,
+                },
+                {
+                  key: 'dasha',
+                  titleHi: '9. महादशा एवं अंतर्दशा',
+                  titleEn: '9. Mahadasha & Antardasha',
+                  subtitleHi: `${kundli.currentMahadasha?.lordNameHi || '—'} – ${kundli.currentAntardasha?.lordNameHi || '—'} · योगिनी व चर दशा`,
+                  subtitleEn: `${kundli.currentMahadasha?.lordNameHi || '—'} – ${kundli.currentAntardasha?.lordNameHi || '—'} · Vimshottari & Yogini`,
+                },
+                {
+                  key: 'transits',
+                  titleHi: '10. गोचर एवं वर्षफल',
+                  titleEn: '10. Gochar (Transits) & Varshaphal',
+                  subtitleHi: 'शनि साढ़ेसाती, ढैय्या व ताजिक वार्षिक फल',
+                  subtitleEn: 'Live Gochar, Sade Sati & Solar Return',
+                },
+                {
+                  key: 'remedies',
+                  titleHi: '11. वैदिक उपाय, रत्न व मंत्र',
+                  titleEn: '11. Vedic Remedies & Upay',
+                  subtitleHi: 'लग्न रत्न, मंत्र, दान व 108 जप माला',
+                  subtitleEn: 'Gemstones, mantras & 108-bead Japa counter',
+                },
+                {
+                  key: 'predictions',
+                  titleHi: '12. विस्तृत भविष्यफल एवं महाग्रंथ रिपोर्ट',
+                  titleEn: '12. Detailed Predictions & 100–150 Pg Report',
+                  subtitleHi: '19-अध्याय जीवन पुस्तक, AI भविष्यवाणी व PDF',
+                  subtitleEn: '19-Ch Life Book, AI Forecast & Full Report',
+                },
+              ] as const
+            ).map((card) => {
+              const isOpen = Boolean(expandedMobileCards[card.key]);
+              return (
+                <div key={card.key} className="obsidian-card rounded-2xl overflow-hidden">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => toggleMobileCard(card.key)}
+                    className="w-full min-h-[58px] px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[var(--ak-card-elevated)]/60 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-[var(--ak-gold-champagne)] truncate">
+                        {isEn ? card.titleEn : card.titleHi}
+                      </div>
+                      <div className="text-[11px] text-[var(--ak-muted)] truncate mt-0.5 tabular-nums">
+                        {isEn ? card.subtitleEn : card.subtitleHi}
+                      </div>
+                    </div>
+                    <span className="w-9 h-9 rounded-xl obsidian-surface-sub flex items-center justify-center shrink-0">
+                      {isOpen ? (
+                        <ChevronUp className="w-4 h-4 text-[var(--ak-gold)]" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 text-[var(--ak-muted)]" />
+                      )}
+                    </span>
+                  </button>
+
+                  {isOpen && (
+                    <div className="px-3.5 pb-4 pt-2 border-t border-[var(--ak-border)]/70 space-y-4">
+                      {card.key === 'birth' && (
+                        <div className="space-y-3 text-xs tabular-nums">
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <div className="obsidian-surface-sub rounded-xl p-3">
+                              <div className="text-[var(--ak-muted)]">{isEn ? 'Date & Time' : 'जन्म तिथि व समय'}</div>
+                              <div className="mt-1 font-bold text-[var(--ak-text)]">
+                                {bd.date} · {bd.time}
+                              </div>
+                            </div>
+                            <div className="obsidian-surface-sub rounded-xl p-3">
+                              <div className="text-[var(--ak-muted)]">{isEn ? 'Birth Place' : 'जन्म स्थान'}</div>
+                              <div className="mt-1 font-bold text-[var(--ak-text)] truncate">
+                                {bd.city.nameHi}
+                              </div>
+                              <div className="text-[11px] text-[var(--ak-muted)]">
+                                {bd.city.latitude.toFixed(3)}°, {bd.city.longitude.toFixed(3)}°
+                              </div>
+                            </div>
+                            <div className="obsidian-surface-sub rounded-xl p-3">
+                              <div className="text-[var(--ak-muted)]">{isEn ? 'Timezone & Ayanamsa' : 'टाइमज़ोन व अयनांश'}</div>
+                              <div className="mt-1 font-bold text-[var(--ak-gold-champagne)] truncate">
+                                {bd.city.timezone}
+                              </div>
+                              <div className="text-[11px] text-[var(--ak-muted)] truncate">
+                                {kundli.ayanamsaName} ({kundli.ayanamsaFormatted})
+                              </div>
+                            </div>
+                            <div className="obsidian-surface-sub rounded-xl p-3">
+                              <div className="text-[var(--ak-muted)]">{isEn ? 'Avakahada' : 'अवकहड़ा व गण'}</div>
+                              <div className="mt-1 font-bold text-[var(--ak-text)]">
+                                {kundli.avakahada.gan} · {kundli.avakahada.nadi}
+                              </div>
+                              <div className="text-[11px] text-[var(--ak-muted)]">
+                                वर्ण: {kundli.avakahada.varna} · अक्षर: "{kundli.avakahada.nameLetter}"
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {card.key === 'd1' && (
+                        <div className="space-y-3">
+                          <div className={paperTheme === 'parchment' ? 'parchment-surface rounded-xl p-3' : 'obsidian-surface-sub rounded-xl p-3'}>
+                            <KundliChartSVG
+                              styleType={chartStyle}
+                              division="D1"
+                              lagnaRashiIndex={ascendant.rashiIndex}
+                              planets={kundli.planets}
+                              selectedHouse={selectedHouse}
+                              onSelectHouse={setSelectedHouse}
+                              onSelectPlanet={(pid) => setDeepPlanetModal({ planetId: pid })}
+                              language={settings.language}
+                              theme={svgTheme}
+                            />
+                          </div>
+                          {selectedHouseData && (
+                            <div className="obsidian-surface-sub rounded-xl p-3 text-xs space-y-1">
+                              <div className="font-bold text-[var(--ak-gold-champagne)]">
+                                {isEn ? selectedHouseData.bhavaNameEn : selectedHouseData.bhavaNameHi} ·{' '}
+                                {selectedHouseData.signNameHi} ({isEn ? 'Lord' : 'स्वामी'} {selectedHouseData.lordNameHi})
+                              </div>
+                              <p className="text-[var(--ak-muted)] leading-relaxed">
+                                {isEn && selectedHouseData.summaryEn ? selectedHouseData.summaryEn : selectedHouseData.summaryHi}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {card.key === 'd9' && (
+                        <div className="space-y-3">
+                          <div className={paperTheme === 'parchment' ? 'parchment-surface rounded-xl p-3' : 'obsidian-surface-sub rounded-xl p-3'}>
+                            <KundliChartSVG
+                              styleType={chartStyle}
+                              division="D9"
+                              lagnaRashiIndex={ascendant.navamsaRashiIndex}
+                              planets={kundli.planets}
+                              selectedHouse={selectedHouse}
+                              onSelectHouse={setSelectedHouse}
+                              onSelectPlanet={(pid) => setDeepPlanetModal({ planetId: pid, vargaId: 'D9' })}
+                              language={settings.language}
+                              theme={svgTheme}
+                            />
+                          </div>
+                          <div className="text-xs text-[var(--ak-muted)]">
+                            {isEn
+                              ? `Navamsa Lagna: ${ascendant.navamsaRashiNameHi}. Tap any planet symbol inside D9 for deep Varga analysis.`
+                              : `नवांश लग्न: ${ascendant.navamsaRashiNameHi}। किसी भी ग्रह नाम पर क्लिक कर उसका विस्तृत नवांश विश्लेषण देखें।`}
+                          </div>
+                        </div>
+                      )}
+
+                      {card.key === 'vargas' && (
+                        <DivisionalChartsSection
+                          kundli={kundli}
+                          defaultChartStyle={chartStyle}
+                          defaultPaperTheme={paperTheme}
+                          language={settings.language}
+                          onSelectPlanet={(pid, vid) => setDeepPlanetModal({ planetId: pid, vargaId: vid })}
+                        />
+                      )}
+
+                      {card.key === 'planets' && (
+                        <PlanetsAndHousesSection
+                          kundli={kundli}
+                          highlightedHouse={selectedHouse}
+                          language={settings.language}
+                          initialViewTab="planets"
+                          onSelectPlanetModal={(pid) => setDeepPlanetModal({ planetId: pid })}
+                        />
+                      )}
+
+                      {card.key === 'houses' && (
+                        <PlanetsAndHousesSection
+                          kundli={kundli}
+                          highlightedHouse={selectedHouse}
+                          language={settings.language}
+                          initialViewTab="houses"
+                          onSelectPlanetModal={(pid) => setDeepPlanetModal({ planetId: pid })}
+                        />
+                      )}
+
+                      {card.key === 'yogas' && (
+                        <YogasDoshasSection
+                          kundli={kundli}
+                          language={settings.language}
+                          onOpenRemedies={() => onSelectSection('remedies')}
+                          onSelectPlanet={(pid) => setDeepPlanetModal({ planetId: pid })}
+                        />
+                      )}
+
+                      {card.key === 'ashtakvarga' && (
+                        <AshtakvargaSection kundli={kundli} language={settings.language} />
+                      )}
+
+                      {card.key === 'dasha' && (
+                        <DashaSection kundli={kundli} language={settings.language} />
+                      )}
+
+                      {card.key === 'transits' && (
+                        <TransitsAndVarshaphalSection kundli={kundli} language={settings.language} />
+                      )}
+
+                      {card.key === 'remedies' && (
+                        <RemediesSection kundli={kundli} language={settings.language} />
+                      )}
+
+                      {card.key === 'predictions' && (
+                        <div className="space-y-4">
+                          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl obsidian-surface-sub text-[11px]">
+                            <button
+                              type="button"
+                              onClick={() => setMobilePredTab('lifebook')}
+                              className={`min-h-[38px] px-2 rounded-lg font-semibold cursor-pointer ${
+                                mobilePredTab === 'lifebook' ? 'obsidian-btn-gold' : 'text-[var(--ak-muted)]'
+                              }`}
+                            >
+                              {isEn ? '19-Ch Book' : '19-अध्याय फल'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setMobilePredTab('ai')}
+                              className={`min-h-[38px] px-2 rounded-lg font-semibold cursor-pointer ${
+                                mobilePredTab === 'ai' ? 'obsidian-btn-gold' : 'text-[var(--ak-muted)]'
+                              }`}
+                            >
+                              {isEn ? 'AI Forecast' : 'AI भविष्यफल'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setMobilePredTab('full_report')}
+                              className={`min-h-[38px] px-2 rounded-lg font-semibold cursor-pointer ${
+                                mobilePredTab === 'full_report' ? 'obsidian-btn-gold' : 'text-[var(--ak-muted)]'
+                              }`}
+                            >
+                              {isEn ? '100-Pg Report' : '100-पृष्ठ PDF'}
+                            </button>
+                          </div>
+
+                          {mobilePredTab === 'lifebook' && (
+                            <LifePredictionBookSection
+                              key={`mob-book-${bd.name}-${bd.date}-${initialBookChapter}`}
+                              kundli={kundli}
+                              language={settings.language}
+                              initialChapterNumber={initialBookChapter}
+                            />
+                          )}
+                          {mobilePredTab === 'ai' && (
+                            <AiPredictionSection
+                              kundli={kundli}
+                              language={settings.language}
+                              onOpenAstroVaani={onOpenAstroVaani}
+                              onAskInAstroVaani={onAskInAstroVaani}
+                            />
+                          )}
+                          {mobilePredTab === 'full_report' && (
+                            <FullReportDashboard
+                              kundli={kundli}
+                              settings={settings}
+                              onOpenClassicPdf={() => onSelectSection('pdf')}
+                              onReportExported={onPdfExported}
+                            />
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* =============================================================== */}
+          {/* DESKTOP OVERVIEW (lg+)                                          */}
+          {/* =============================================================== */}
+          <div className="hidden lg:block space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-[var(--ak-border)]">
             <div>
               <h2 className="text-2xl font-display font-bold text-[var(--ak-text)]">
@@ -396,8 +794,8 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
               </h2>
               <p className="text-xs sm:text-sm text-[var(--ak-muted)] mt-1">
                 {isEn
-                  ? 'Click any house inside the chart to inspect its sign, lordship & planetary influence.'
-                  : 'चार्ट के किसी भी भाव पर क्लिक करके उसका स्वामी व फल जानें।'}
+                  ? 'Click any house for Bhava details, or click any planet symbol inside the chart for its deep 8-tab Graha analysis.'
+                  : 'चार्ट के किसी भी भाव पर क्लिक कर भाव फल जानें, या किसी भी ग्रह नाम पर क्लिक कर 8-टैब गहन विश्लेषण खोलें।'}
               </p>
             </div>
             {renderChartControls()}
@@ -414,14 +812,14 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
                         : 'text-[var(--ak-gold-champagne)]'
                     }`}
                   >
-                    लग्न कुंडली (D1)
+                    {isEn ? 'Lagna Chart (D1)' : 'लग्न कुंडली (D1)'}
                   </h3>
                   <p
                     className={`text-xs ${
                       paperTheme === 'parchment' ? 'text-[#6E5423]' : 'text-[var(--ak-muted)]'
                     }`}
                   >
-                    उदय लग्न: {ascendant.rashiNameHi} ({ascendant.degreeFormatted})
+                    {isEn ? 'Ascendant:' : 'उदय लग्न:'} {ascendant.rashiNameHi} ({ascendant.degreeFormatted})
                   </p>
                 </div>
               </div>
@@ -432,6 +830,8 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
                 planets={kundli.planets}
                 selectedHouse={selectedHouse}
                 onSelectHouse={setSelectedHouse}
+                onSelectPlanet={(pid) => setDeepPlanetModal({ planetId: pid })}
+                language={settings.language}
                 theme={svgTheme}
               />
             </div>
@@ -446,14 +846,16 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
                         : 'text-[var(--ak-gold-champagne)]'
                     }`}
                   >
-                    नवांश कुंडली (D9)
+                    {isEn ? 'Navamsa Chart (D9)' : 'नवांश कुंडली (D9)'}
                   </h3>
                   <p
                     className={`text-xs ${
                       paperTheme === 'parchment' ? 'text-[#6E5423]' : 'text-[var(--ak-muted)]'
                     }`}
                   >
-                    विवाह व आंतरिक ग्रह बल · नवांश लग्न: {ascendant.navamsaRashiNameHi}
+                    {isEn
+                      ? `Marriage & Internal Strength · D9 Lagna: ${ascendant.navamsaRashiNameHi}`
+                      : `विवाह व आंतरिक ग्रह बल · नवांश लग्न: ${ascendant.navamsaRashiNameHi}`}
                   </p>
                 </div>
               </div>
@@ -464,6 +866,8 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
                 planets={kundli.planets}
                 selectedHouse={selectedHouse}
                 onSelectHouse={setSelectedHouse}
+                onSelectPlanet={(pid) => setDeepPlanetModal({ planetId: pid, vargaId: 'D9' })}
+                language={settings.language}
                 theme={svgTheme}
               />
             </div>
@@ -473,15 +877,17 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
             <div className="obsidian-card rounded-2xl p-5 sm:p-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <h3 className="text-base sm:text-lg font-bold text-[var(--ak-gold-champagne)]">
-                  {isEn ? 'Selected House:' : 'चयनित भाव:'} {selectedHouseData.bhavaNameHi}
+                  {isEn ? 'Selected House:' : 'चयनित भाव:'}{' '}
+                  {isEn ? selectedHouseData.bhavaNameEn : selectedHouseData.bhavaNameHi}
                 </h3>
                 <div className="text-xs sm:text-sm font-medium text-[var(--ak-gold)] tabular-nums">
-                  राशि: {selectedHouseData.signNameHi} · स्वामी {selectedHouseData.lordNameHi} (
-                  {selectedHouseData.lordPlacedHouse}वाँ भाव)
+                  {isEn ? 'Sign:' : 'राशि:'} {selectedHouseData.signNameHi} · {isEn ? 'Lord' : 'स्वामी'}{' '}
+                  {selectedHouseData.lordNameHi} ({selectedHouseData.lordPlacedHouse}
+                  {isEn ? 'H' : 'वाँ भाव'})
                 </div>
               </div>
               <p className="mt-2.5 text-sm leading-relaxed text-[var(--ak-text)]/90">
-                {selectedHouseData.summaryHi}
+                {isEn && selectedHouseData.summaryEn ? selectedHouseData.summaryEn : selectedHouseData.summaryHi}
               </p>
             </div>
           )}
@@ -529,6 +935,11 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
                 kicker: 'रत्न · दान · 108 जप माला',
                 title: 'व्यक्तिगत वैदिक उपाय →',
               },
+              {
+                sec: 'full_report' as DashboardSection,
+                kicker: '26 खंड · सभी 16 शोडषवर्ग',
+                title: '100–150 पृष्ठ संपूर्ण रिपोर्ट →',
+              },
             ].map((card) => (
               <button
                 key={card.sec}
@@ -540,6 +951,7 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
                 <div className="mt-1 text-sm font-bold text-[var(--ak-text)]">{card.title}</div>
               </button>
             ))}
+          </div>
           </div>
         </section>
       )}
@@ -555,7 +967,9 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
                   : 'लग्न कुंडली (D1), नवांश (D9), भाव चलित एवं चंद्र कुंडली'}
               </h2>
               <p className="text-sm text-[var(--ak-muted)] mt-1">
-                उत्तर, दक्षिण व पूर्वी भारतीय शैली तथा पारंपरिक पत्र / कॉस्मिक थीम बदलकर देखें।
+                {isEn
+                  ? 'Switch North, South, or East chart styles and click any planet symbol to open its deep 8-tab analysis.'
+                  : 'उत्तर, दक्षिण व पूर्वी भारतीय शैली बदलें और किसी भी ग्रह पर क्लिक कर उसका गहरा विश्लेषण खोलें।'}
               </p>
             </div>
             {renderChartControls()}
@@ -570,7 +984,7 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
                     : 'text-[var(--ak-gold-champagne)]'
                 }`}
               >
-                1. लग्न कुंडली (D1) — {ascendant.rashiNameHi}
+                {isEn ? `1. Lagna Chart (D1) — ${ascendant.rashiNameHi}` : `1. लग्न कुंडली (D1) — ${ascendant.rashiNameHi}`}
               </h3>
               <KundliChartSVG
                 styleType={chartStyle}
@@ -579,6 +993,8 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
                 planets={kundli.planets}
                 selectedHouse={selectedHouse}
                 onSelectHouse={setSelectedHouse}
+                onSelectPlanet={(pid) => setDeepPlanetModal({ planetId: pid })}
+                language={settings.language}
                 theme={svgTheme}
               />
             </div>
@@ -591,7 +1007,7 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
                     : 'text-[var(--ak-gold-champagne)]'
                 }`}
               >
-                2. नवांश कुंडली (D9) — {ascendant.navamsaRashiNameHi}
+                {isEn ? `2. Navamsa Chart (D9) — ${ascendant.navamsaRashiNameHi}` : `2. नवांश कुंडली (D9) — ${ascendant.navamsaRashiNameHi}`}
               </h3>
               <KundliChartSVG
                 styleType={chartStyle}
@@ -600,6 +1016,8 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
                 planets={kundli.planets}
                 selectedHouse={selectedHouse}
                 onSelectHouse={setSelectedHouse}
+                onSelectPlanet={(pid) => setDeepPlanetModal({ planetId: pid, vargaId: 'D9' })}
+                language={settings.language}
                 theme={svgTheme}
               />
             </div>
@@ -612,7 +1030,7 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
                     : 'text-[var(--ak-gold-champagne)]'
                 }`}
               >
-                3. भाव चलित कुंडली (Bhava Chalit — Midpoint)
+                {isEn ? '3. Bhava Chalit Chart (Midpoint)' : '3. भाव चलित कुंडली (Bhava Chalit — Midpoint)'}
               </h3>
               <KundliChartSVG
                 styleType={chartStyle}
@@ -621,6 +1039,8 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
                 planets={kundli.planets}
                 selectedHouse={selectedHouse}
                 onSelectHouse={setSelectedHouse}
+                onSelectPlanet={(pid) => setDeepPlanetModal({ planetId: pid })}
+                language={settings.language}
                 theme={svgTheme}
               />
             </div>
@@ -633,16 +1053,18 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
                     : 'text-[var(--ak-gold-champagne)]'
                 }`}
               >
-                4. चंद्र कुंडली (Chandra Lagna) — {moonSignInfo.rashiNameHi}
+                {isEn ? `4. Moon Chart (Chandra Lagna) — ${moonSignInfo.rashiNameHi}` : `4. चंद्र कुंडली (Chandra Lagna) — ${moonSignInfo.rashiNameHi}`}
               </h3>
               <KundliChartSVG
                 styleType={chartStyle}
                 division="D1"
-                titleOverride={`चंद्र (${moonSignInfo.rashiNameHi})`}
+                titleOverride={isEn ? `Moon (${moonSignInfo.rashiNameHi})` : `चंद्र (${moonSignInfo.rashiNameHi})`}
                 lagnaRashiIndex={moonSignInfo.rashiIndex}
                 planets={kundli.planets}
                 selectedHouse={selectedHouse}
                 onSelectHouse={setSelectedHouse}
+                onSelectPlanet={(pid) => setDeepPlanetModal({ planetId: pid })}
+                language={settings.language}
                 theme={svgTheme}
               />
             </div>
@@ -652,10 +1074,11 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
             <div className="obsidian-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div className="text-xs text-[var(--ak-gold)] font-semibold">
-                  सूर्य कुंडली एवं संधि संकेत
+                  {isEn ? 'Sun Sign & Midheaven Reference' : 'सूर्य कुंडली एवं संधि संकेत'}
                 </div>
                 <div className="text-sm text-[var(--ak-text)] mt-0.5">
-                  सूर्य राशि: <strong>{sunPlanet.rashiNameHi}</strong> · दशम मध्य (MC):{' '}
+                  {isEn ? 'Sun Sign:' : 'सूर्य राशि:'} <strong>{sunPlanet.rashiNameHi}</strong> ·{' '}
+                  {isEn ? 'Midheaven (MC):' : 'दशम मध्य (MC):'}{' '}
                   <strong>
                     {ascendant.midheavenRashiNameHi} ({ascendant.midheavenFormatted})
                   </strong>
@@ -666,7 +1089,7 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
                 onClick={() => onSelectSection('divisional')}
                 className="min-h-[40px] px-4 py-2 rounded-xl obsidian-btn-gold text-xs cursor-pointer whitespace-nowrap self-start sm:self-auto"
               >
-                सभी 16 वर्ग चार्ट खोलें →
+                {isEn ? 'Open All 16 Divisional Charts →' : 'सभी 16 वर्ग चार्ट खोलें →'}
               </button>
             </div>
           )}
@@ -675,15 +1098,17 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
             <div className="obsidian-card rounded-2xl p-5 sm:p-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <h3 className="text-base sm:text-lg font-bold text-[var(--ak-gold-champagne)]">
-                  चयनित भाव: {selectedHouseData.bhavaNameHi}
+                  {isEn ? 'Selected House:' : 'चयनित भाव:'}{' '}
+                  {isEn ? selectedHouseData.bhavaNameEn : selectedHouseData.bhavaNameHi}
                 </h3>
                 <div className="text-xs sm:text-sm font-medium text-[var(--ak-gold)] tabular-nums">
-                  राशि: {selectedHouseData.signNameHi} · स्वामी {selectedHouseData.lordNameHi} (
-                  {selectedHouseData.lordPlacedHouse}वाँ भाव)
+                  {isEn ? 'Sign:' : 'राशि:'} {selectedHouseData.signNameHi} · {isEn ? 'Lord' : 'स्वामी'}{' '}
+                  {selectedHouseData.lordNameHi} ({selectedHouseData.lordPlacedHouse}
+                  {isEn ? 'H' : 'वाँ भाव'})
                 </div>
               </div>
               <p className="mt-2.5 text-sm leading-relaxed text-[var(--ak-text)]/90">
-                {selectedHouseData.summaryHi}
+                {isEn && selectedHouseData.summaryEn ? selectedHouseData.summaryEn : selectedHouseData.summaryHi}
               </p>
             </div>
           )}
@@ -697,6 +1122,7 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
           defaultChartStyle={settings.chartStyle}
           defaultPaperTheme={settings.chartPaperTheme}
           language={settings.language}
+          onSelectPlanet={(pid, vid) => setDeepPlanetModal({ planetId: pid, vargaId: vid })}
         />
       )}
 
@@ -707,6 +1133,7 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
           defaultChartStyle={settings.chartStyle}
           defaultPaperTheme={settings.chartPaperTheme}
           language={settings.language}
+          onSelectPlanet={(pid) => setDeepPlanetModal({ planetId: pid })}
         />
       )}
 
@@ -716,6 +1143,7 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
           kundli={kundli}
           highlightedHouse={selectedHouse}
           language={settings.language}
+          onSelectPlanetModal={(pid) => setDeepPlanetModal({ planetId: pid })}
         />
       )}
 
@@ -735,6 +1163,7 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
           kundli={kundli}
           language={settings.language}
           onOpenRemedies={() => onSelectSection('remedies')}
+          onSelectPlanet={(pid) => setDeepPlanetModal({ planetId: pid })}
         />
       )}
 
@@ -769,7 +1198,11 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
 
       {/* SECTION: REMEDIES */}
       {activeSection === 'remedies' && (
-        <RemediesSection kundli={kundli} language={settings.language} />
+        <RemediesSection
+          kundli={kundli}
+          language={settings.language}
+          initialFilter={initialRemedyTab}
+        />
       )}
 
       {/* SECTION: AI PREDICTIONS & 7 LIFE AREAS */}
@@ -813,6 +1246,29 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
             <LifeAreasSection kundli={kundli} language={settings.language} />
           )}
         </div>
+      )}
+
+      {/* SECTION: PRAMANA AI EVIDENCE VERIFIER */}
+      {activeSection === 'pramana_ai' && (
+        <PramanaAiSection kundli={kundli} language={settings.language} />
+      )}
+
+      {/* SECTION: ASTRONOMICAL AUDIT & SENSITIVITY */}
+      {activeSection === 'transparency' && (
+        <CalculationTransparencySection
+          kundli={kundli}
+          lang={isEn ? 'en' : 'hi'}
+        />
+      )}
+
+      {/* SECTION: 100–150 PAGE COMPLETE VEDIC REPORT DASHBOARD */}
+      {activeSection === 'full_report' && (
+        <FullReportDashboard
+          kundli={kundli}
+          settings={settings}
+          onOpenClassicPdf={() => onSelectSection('pdf')}
+          onReportExported={onPdfExported}
+        />
       )}
 
       {/* SECTION: COMPLETE KUNDLI PDF CENTER */}
@@ -863,6 +1319,15 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
                 <Printer className="w-4 h-4" />
                 <span>{isEn ? 'Print View' : 'सीधे प्रिंट करें'}</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => onSelectSection('full_report')}
+                className="min-h-[48px] px-5 py-3 rounded-xl obsidian-btn-outline text-sm font-semibold flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              >
+                <FileText className="w-4 h-4 text-[var(--ak-gold)]" />
+                <span>{isEn ? 'Open 100–150 Page Report' : '100–150 पृष्ठ महाग्रंथ खोलें'}</span>
+              </button>
             </div>
           </div>
 
@@ -900,6 +1365,36 @@ export const KundliDashboard: React.FC<KundliDashboardProps> = ({
             ))}
           </div>
         </section>
+      )}
+
+      {/* Direct Astrologer WhatsApp Consultation Branding */}
+      <AstrologerConsultStrip
+        variant="obsidian"
+        language={settings.language}
+        activeKundli={kundli}
+        contextTopic={`Kundli (${activeSection})`}
+      />
+
+      {deepPlanetModal && (
+        <GrahaDeepModal
+          isOpen={true}
+          kundli={kundli}
+          planetId={deepPlanetModal.planetId}
+          vargaId={deepPlanetModal.vargaId}
+          language={settings.language}
+          onSelectPlanet={(pid) =>
+            setDeepPlanetModal((prev) => ({ planetId: pid, vargaId: prev?.vargaId }))
+          }
+          onClose={() => setDeepPlanetModal(null)}
+          onAskAi={(q) => {
+            setDeepPlanetModal(null);
+            if (onAskInAstroVaani) {
+              onAskInAstroVaani(q);
+            } else {
+              onOpenAstroVaani();
+            }
+          }}
+        />
       )}
 
       {/* Offscreen Multi-Page PDF Capture Surface */}

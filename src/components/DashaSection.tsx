@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { GRAHA_META } from '../lib/vedicEngine';
+import { computePranaPeriods, computeSookshmaPeriods } from '../lib/advancedJyotish';
+import { formatRemainingDuration, getKundliSpecificDashaReading } from '../lib/grahaDeepAnalysis';
+import { NAKSHATRAS, resolveDashaDaysPerYear } from '../lib/vedicEngine';
 import type {
   AntardashaPeriod,
-  GrahaId,
   KundliResult,
-  PratyantardashaPeriod,
   TraditionalDashaEntry,
 } from '../types/kundli';
 
@@ -14,66 +14,34 @@ interface DashaSectionProps {
   language?: 'hi-IN' | 'en-IN';
 }
 
-const VIMSHOTTARI_DASHA_ORDER: { lord: GrahaId; years: number }[] = [
-  { lord: 'Ketu', years: 7 },
-  { lord: 'Shukra', years: 20 },
-  { lord: 'Surya', years: 6 },
-  { lord: 'Chandra', years: 10 },
-  { lord: 'Mangal', years: 7 },
-  { lord: 'Rahu', years: 18 },
-  { lord: 'Guru', years: 16 },
-  { lord: 'Shani', years: 19 },
-  { lord: 'Budha', years: 17 },
-];
-
-function formatIsoDate(date: Date): string {
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(date.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 const HINDI_MONTHS = [
   'जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून',
   'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर',
 ];
 
-function formatHindiDate(isoDate: string): string {
+const EN_MONTHS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+function formatLocalizedDate(isoDate: string, isEn: boolean): string {
   const [y, m, d] = isoDate.split('-').map(Number);
   if (!y || !m || !d) return isoDate;
-  return `${String(d).padStart(2, '0')} ${HINDI_MONTHS[m - 1]} ${y}`;
+  const monthLabel = isEn ? EN_MONTHS[m - 1] : HINDI_MONTHS[m - 1];
+  return `${String(d).padStart(2, '0')} ${monthLabel} ${y}`;
 }
 
-function buildSookshmaPeriods(pd: PratyantardashaPeriod): {
-  lordNameHi: string;
-  startDate: string;
-  endDate: string;
-  isCurrent: boolean;
-}[] {
-  const startMs = new Date(`${pd.startDate}T00:00:00Z`).getTime();
-  const endMs = new Date(`${pd.endDate}T00:00:00Z`).getTime();
-  const totalMs = Math.max(1000 * 60 * 60 * 24, endMs - startMs);
-  const startIdx = Math.max(
-    0,
-    VIMSHOTTARI_DASHA_ORDER.findIndex((d) => d.lord === (pd.lordId as GrahaId))
-  );
-  const nowMs = Date.now();
-  let cursor = startMs;
-  const rows: { lordNameHi: string; startDate: string; endDate: string; isCurrent: boolean }[] = [];
-
-  for (let i = 0; i < 9; i++) {
-    const item = VIMSHOTTARI_DASHA_ORDER[(startIdx + i) % 9];
-    const span = totalMs * (item.years / 120);
-    const segEnd = i === 8 ? endMs : cursor + span;
-    rows.push({
-      lordNameHi: GRAHA_META[item.lord].nameHi,
-      startDate: formatIsoDate(new Date(cursor)),
-      endDate: formatIsoDate(new Date(segEnd)),
-      isCurrent: nowMs >= cursor && nowMs <= segEnd,
-    });
-    cursor = segEnd;
+function formatSubDayDateTime(ms: number | undefined, fallbackIso: string | undefined, isEn: boolean): string {
+  if (typeof ms === 'number' && Number.isFinite(ms)) {
+    const dt = new Date(ms);
+    const d = String(dt.getUTCDate()).padStart(2, '0');
+    const months = isEn ? EN_MONTHS : HINDI_MONTHS;
+    const m = months[dt.getUTCMonth()] || String(dt.getUTCMonth() + 1);
+    const hh = String(dt.getUTCHours()).padStart(2, '0');
+    const mm = String(dt.getUTCMinutes()).padStart(2, '0');
+    return `${d} ${m} ${hh}:${mm}`;
   }
-  return rows;
+  return fallbackIso || '';
 }
 
 export const DashaSection: React.FC<DashaSectionProps> = ({
@@ -81,6 +49,7 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
   language = 'hi-IN',
 }) => {
   const isEn = language.startsWith('en');
+  const daysPerYear = resolveDashaDaysPerYear(kundli.calculationSettings.dashaYearConvention);
   const [dashaSystem, setDashaSystem] = useState<
     'vimshottari' | 'yogini' | 'ashtottari' | 'chara' | 'kalachakra' | 'narayana'
   >('vimshottari');
@@ -94,6 +63,12 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
       : null
   );
   const [expandedPdKey, setExpandedPdKey] = useState<string | null>(null);
+  const [expandedSkKey, setExpandedSkKey] = useState<string | null>(null);
+
+  const nowMs = Date.now();
+  const activeReading = kundli.currentMahadasha
+    ? getKundliSpecificDashaReading(kundli, kundli.currentMahadasha, kundli.currentAntardasha)
+    : null;
 
   const renderTraditionalList = (
     periods: TraditionalDashaEntry[],
@@ -125,7 +100,7 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
               </span>
             </div>
             <div className="text-xs text-[var(--ak-muted)] tabular-nums">
-              {formatHindiDate(p.startDate)} → {formatHindiDate(p.endDate)}
+              {formatLocalizedDate(p.startDate, isEn)} → {formatLocalizedDate(p.endDate, isEn)}
             </div>
             {p.isCurrent && (
               <div className="text-xs font-semibold text-emerald-400">
@@ -151,19 +126,32 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
               : 'संपूर्ण दशा तंत्र (विम्शोत्तरी · योगिनी · अष्टोत्तरी · चर · कालचक्र)'}
           </h2>
           <p className="text-sm text-[var(--ak-muted)] mt-1">
-            चंद्रमा के जन्म नक्षत्र ({kundli.moonSignInfo.nakshatraNameHi}, चरण {kundli.moonSignInfo.pada}) पर आधारित सूक्ष्म समय-चक्र।
+            {isEn ? (
+              <>
+                5-level cycle computed from Moon&apos;s Nakshatra (
+                {NAKSHATRAS.find((n) => n.nameHi === kundli.moonSignInfo.nakshatraNameHi)?.nameEn ??
+                  kundli.moonSignInfo.nakshatraNameHi}
+                , Pada {kundli.moonSignInfo.pada}) · Year Basis:{' '}
+                <strong className="text-[var(--ak-gold)]">{daysPerYear} days/yr</strong>.
+              </>
+            ) : (
+              <>
+                चंद्रमा के जन्म नक्षत्र ({kundli.moonSignInfo.nakshatraNameHi}, चरण {kundli.moonSignInfo.pada}) पर आधारित 5-स्तरीय समय-चक्र · वर्ष मान:{' '}
+                <strong className="text-[var(--ak-gold)]">{daysPerYear} दिन/वर्ष</strong>।
+              </>
+            )}
           </p>
         </div>
 
         <div className="inline-flex items-center p-1 rounded-xl obsidian-surface-sub overflow-x-auto max-w-full">
           {(
             [
-              { id: 'vimshottari', label: 'विम्शोत्तरी' },
-              { id: 'yogini', label: 'योगिनी (36व)' },
-              { id: 'ashtottari', label: 'अष्टोत्तरी (108व)' },
-              { id: 'chara', label: 'जैमिनी चर' },
-              { id: 'kalachakra', label: 'कालचक्र' },
-              { id: 'narayana', label: 'नारायण' },
+              { id: 'vimshottari', hi: 'विम्शोत्तरी', en: 'Vimshottari' },
+              { id: 'yogini', hi: 'योगिनी (36व)', en: 'Yogini (36y)' },
+              { id: 'ashtottari', hi: 'अष्टोत्तरी (108व)', en: 'Ashtottari (108y)' },
+              { id: 'chara', hi: 'जैमिनी चर', en: 'Jaimini Chara' },
+              { id: 'kalachakra', hi: 'कालचक्र', en: 'Kalachakra' },
+              { id: 'narayana', hi: 'नारायण', en: 'Narayana' },
             ] as const
           ).map((sys) => (
             <button
@@ -174,7 +162,7 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
                 dashaSystem === sys.id ? 'obsidian-btn-gold' : 'text-[var(--ak-muted)]'
               }`}
             >
-              {sys.label}
+              {isEn ? sys.en : sys.hi}
             </button>
           ))}
         </div>
@@ -184,41 +172,90 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
       {dashaSystem === 'vimshottari' && (
         <div className="space-y-5">
           {kundli.currentMahadasha && (
-            <div className="obsidian-card rounded-2xl p-5 sm:p-6">
+            <div className="obsidian-card rounded-2xl p-5 sm:p-6 space-y-4">
               <div className="text-xs font-semibold text-[var(--ak-gold)]">
-                वर्तमान सक्रिय विम्शोत्तरी दशा
+                {isEn ? 'Currently Active Vimshottari Dasha & Remaining Duration' : 'वर्तमान सक्रिय विम्शोत्तरी दशा एवं शेष अवधि'}
               </div>
-              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <div className="text-xs text-[var(--ak-muted)]">महादशा</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="obsidian-surface-sub rounded-xl p-4">
+                  <div className="text-xs text-[var(--ak-muted)]">{isEn ? 'Mahadasha' : 'महादशा'}</div>
                   <div className="mt-0.5 text-xl font-bold text-[var(--ak-gold-champagne)]">
-                    {kundli.currentMahadasha.lordNameHi} महादशा
+                    {isEn
+                      ? `${kundli.currentMahadasha.lordId} Mahadasha`
+                      : `${kundli.currentMahadasha.lordNameHi} महादशा`}
                   </div>
                   <div className="mt-1 text-xs text-[var(--ak-muted)] tabular-nums">
-                    {formatHindiDate(kundli.currentMahadasha.startDate)} से{' '}
-                    {formatHindiDate(kundli.currentMahadasha.endDate)} तक
+                    {formatLocalizedDate(kundli.currentMahadasha.startDate, isEn)} →{' '}
+                    {formatLocalizedDate(kundli.currentMahadasha.endDate, isEn)}
+                  </div>
+                  <div className="mt-1.5 text-xs font-semibold text-emerald-400 tabular-nums">
+                    {isEn ? 'Remaining:' : 'शेष अवधि:'}{' '}
+                    {formatRemainingDuration(
+                      kundli.currentMahadasha.endMs ??
+                        Date.parse(`${kundli.currentMahadasha.endDate}T23:59:59Z`),
+                      nowMs,
+                      isEn
+                    )}
                   </div>
                 </div>
 
                 {kundli.currentAntardasha && (
-                  <div>
-                    <div className="text-xs text-[var(--ak-muted)]">अंतर्दशा</div>
+                  <div className="obsidian-surface-sub rounded-xl p-4">
+                    <div className="text-xs text-[var(--ak-muted)]">{isEn ? 'Antardasha' : 'अंतर्दशा'}</div>
                     <div className="mt-0.5 text-xl font-bold text-[var(--ak-text)]">
-                      {kundli.currentMahadasha.lordNameHi} – {kundli.currentAntardasha.lordNameHi}
+                      {isEn
+                        ? `${kundli.currentMahadasha.lordId} – ${kundli.currentAntardasha.lordId}`
+                        : `${kundli.currentMahadasha.lordNameHi} – ${kundli.currentAntardasha.lordNameHi}`}
                     </div>
                     <div className="mt-1 text-xs text-[var(--ak-muted)] tabular-nums">
-                      {formatHindiDate(kundli.currentAntardasha.startDate)} से{' '}
-                      {formatHindiDate(kundli.currentAntardasha.endDate)} तक
+                      {formatLocalizedDate(kundli.currentAntardasha.startDate, isEn)} →{' '}
+                      {formatLocalizedDate(kundli.currentAntardasha.endDate, isEn)}
+                    </div>
+                    <div className="mt-1.5 text-xs font-semibold text-emerald-400 tabular-nums">
+                      {isEn ? 'Remaining:' : 'शेष अवधि:'}{' '}
+                      {formatRemainingDuration(
+                        kundli.currentAntardasha.endMs ??
+                          Date.parse(`${kundli.currentAntardasha.endDate}T23:59:59Z`),
+                        nowMs,
+                        isEn
+                      )}
                     </div>
                   </div>
                 )}
               </div>
+
+              {activeReading && (
+                <div className="obsidian-surface-sub rounded-xl p-4 space-y-2 border border-[var(--ak-gold)]/35">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-sm font-bold text-[var(--ak-gold-champagne)]">
+                      {isEn ? activeReading.titleEn : activeReading.titleHi}
+                    </div>
+                    <div className="text-[11px] font-mono-tabular text-[var(--ak-gold)]">
+                      {isEn ? activeReading.basisEn : activeReading.basisHi}
+                    </div>
+                  </div>
+                  <p className="text-xs sm:text-sm text-[var(--ak-text)] leading-relaxed">
+                    {isEn ? activeReading.readingEn : activeReading.readingHi}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {(isEn ? activeReading.focusAreasEn : activeReading.focusAreasHi).map((fa) => (
+                      <span
+                        key={fa}
+                        className="px-2 py-0.5 rounded bg-[var(--ak-bg-secondary)] border border-[var(--ak-border)] text-[11px] text-[var(--ak-muted)]"
+                      >
+                        {fa}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
           <div className="obsidian-card rounded-2xl divide-y divide-[var(--ak-border)] overflow-hidden">
             {kundli.mahadashas.map((md) => {
               const isExpanded = expandedLord === md.lordId;
+              const mdSpecific = isExpanded ? getKundliSpecificDashaReading(kundli, md, null) : null;
               return (
                 <div key={md.lordId}>
                   <button
@@ -233,25 +270,27 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
                     <div className="min-w-0">
                       <div className="flex items-center gap-2.5 flex-wrap">
                         <span className="text-base font-bold text-[var(--ak-gold-champagne)]">
-                          {md.lordNameHi} महादशा
+                          {isEn ? `${md.lordId} Mahadasha` : `${md.lordNameHi} महादशा`}
                         </span>
                         <span className="text-xs text-[var(--ak-muted)] tabular-nums">
-                          ({md.yearsTotal} वर्ष)
+                          ({md.yearsTotal} {isEn ? 'yrs' : 'वर्ष'})
                         </span>
                         {md.isCurrent && (
                           <span className="text-xs font-semibold text-emerald-400">
-                            · वर्तमान में सक्रिय
+                            · {isEn ? 'Currently Active' : 'वर्तमान में सक्रिय'}
                           </span>
                         )}
                       </div>
                       <div className="mt-1 text-xs text-[var(--ak-muted)] tabular-nums">
-                        {formatHindiDate(md.startDate)} — {formatHindiDate(md.endDate)}
+                        {formatLocalizedDate(md.startDate, isEn)} — {formatLocalizedDate(md.endDate, isEn)}
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2 text-xs text-[var(--ak-gold)] shrink-0">
                       <span className="hidden sm:inline">
-                        {isExpanded ? 'छिपाएँ' : 'अंतर्दशा व प्रत्यंतर देखें'}
+                        {isExpanded
+                          ? isEn ? 'Hide' : 'छिपाएँ'
+                          : isEn ? 'View Antardasha & Sub-Periods' : 'अंतर्दशा व प्रत्यंतर देखें'}
                       </span>
                       {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                     </div>
@@ -259,8 +298,21 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
 
                   {isExpanded && (
                     <div className="bg-[var(--ak-bg-secondary)] px-4 sm:px-6 py-4 border-t border-[var(--ak-border)] space-y-3">
+                      {mdSpecific && (
+                        <div className="rounded-xl border border-[var(--ak-border)] bg-[var(--ak-card)]/70 p-3.5 space-y-1">
+                          <div className="text-xs font-bold text-[var(--ak-gold-champagne)]">
+                            {isEn ? mdSpecific.basisEn : mdSpecific.basisHi}
+                          </div>
+                          <p className="text-xs text-[var(--ak-text)]/90 leading-relaxed">
+                            {isEn ? mdSpecific.readingEn : mdSpecific.readingHi}
+                          </p>
+                        </div>
+                      )}
+
                       <div className="text-xs font-semibold text-[var(--ak-gold)]">
-                        {md.lordNameHi} महादशा → अंतर्दशा (किसी अंतर्दशा पर क्लिक कर प्रत्यंतर व सूक्ष्म दशा खोलें)
+                        {isEn
+                          ? `${md.lordId} Mahadasha → Antardasha (Click any Antardasha for Pratyantardasha & Sookshma)`
+                          : `${md.lordNameHi} महादशा → अंतर्दशा (किसी अंतर्दशा पर क्लिक कर प्रत्यंतर व सूक्ष्म दशा खोलें)`}
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
                         {md.antardashas.map((ad: AntardashaPeriod) => {
@@ -288,14 +340,14 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
                                         : 'text-[var(--ak-text)]'
                                     }`}
                                   >
-                                    {md.lordNameHi} – {ad.lordNameHi}
+                                    {isEn ? `${md.lordId} – ${ad.lordId}` : `${md.lordNameHi} – ${ad.lordNameHi}`}
                                   </span>
                                   <span className="text-[var(--ak-muted)] tabular-nums">
-                                    {ad.durationMonths} माह
+                                    {ad.durationMonths} {isEn ? 'mo' : 'माह'}
                                   </span>
                                 </div>
                                 <div className="mt-1 text-[var(--ak-muted)] tabular-nums">
-                                  {formatHindiDate(ad.startDate)} → {formatHindiDate(ad.endDate)}
+                                  {formatLocalizedDate(ad.startDate, isEn)} → {formatLocalizedDate(ad.endDate, isEn)}
                                 </div>
                               </button>
 
@@ -303,7 +355,9 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
                               {isAdOpen && ad.pratyantardashas && (
                                 <div className="mt-3 pt-2.5 border-t border-[var(--ak-border)] space-y-1.5">
                                   <div className="text-[11px] font-semibold text-[var(--ak-gold)]">
-                                    प्रत्यंतर दशा (PD — क्लिक कर सूक्ष्म देखें)
+                                    {isEn
+                                      ? 'Pratyantardasha (PD — click for Sookshma)'
+                                      : 'प्रत्यंतर दशा (PD — क्लिक कर सूक्ष्म देखें)'}
                                   </div>
                                   {ad.pratyantardashas.map((pd) => {
                                     const pdKey = `${adKey}-${pd.lordId}`;
@@ -325,34 +379,71 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
                                           className="w-full text-left flex items-center justify-between gap-1 text-[11px] cursor-pointer"
                                         >
                                           <span className="font-semibold text-[var(--ak-text)]">
-                                            {pd.lordNameHi}
+                                            {isEn ? pd.lordId : pd.lordNameHi}
                                           </span>
                                           <span className="text-[var(--ak-muted)] tabular-nums">
-                                            {pd.startDate} → {pd.endDate}
+                                            {formatLocalizedDate(pd.startDate, isEn)} → {formatLocalizedDate(pd.endDate, isEn)}
                                           </span>
                                         </button>
 
-                                        {/* Level 4: Sookshma Dasha */}
+                                        {/* Level 4: Sookshma & Level 5: Prana Dasha */}
                                         {isPdOpen && (
                                           <div className="mt-2 pt-1.5 border-t border-[var(--ak-border)] space-y-1 text-[10px]">
                                             <div className="text-[var(--ak-gold)] font-semibold">
-                                              सूक्ष्म दशा (Sookshma):
+                                              {isEn
+                                                ? 'Sookshma Dasha (Click for Prana):'
+                                                : 'सूक्ष्म दशा (Sookshma — क्लिक कर प्राण देखें):'}
                                             </div>
-                                            {buildSookshmaPeriods(pd).map((sk, sIdx) => (
-                                              <div
-                                                key={sIdx}
-                                                className={`flex items-center justify-between ${
-                                                  sk.isCurrent
-                                                    ? 'text-emerald-400 font-bold'
-                                                    : 'text-[var(--ak-muted)]'
-                                                }`}
-                                              >
-                                                <span>{sk.lordNameHi}</span>
-                                                <span className="tabular-nums">
-                                                  {sk.startDate} → {sk.endDate}
-                                                </span>
-                                              </div>
-                                            ))}
+                                            {computeSookshmaPeriods(pd, new Date()).map((sk, sIdx) => {
+                                              const skKey = `${pdKey}-${sk.lordId}-${sIdx}`;
+                                              const isSkOpen = expandedSkKey === skKey;
+                                              return (
+                                                <div key={skKey} className="rounded bg-[var(--ak-card)]/60 px-1.5 py-1">
+                                                  <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                      setExpandedSkKey(isSkOpen ? null : skKey)
+                                                    }
+                                                    className={`w-full text-left flex items-center justify-between cursor-pointer ${
+                                                      sk.isCurrent
+                                                        ? 'text-emerald-400 font-bold'
+                                                        : 'text-[var(--ak-muted)] hover:text-[var(--ak-text)]'
+                                                    }`}
+                                                  >
+                                                    <span>{isEn ? sk.lordId : sk.lordNameHi}</span>
+                                                    <span className="tabular-nums">
+                                                      {formatLocalizedDate(sk.startDate, isEn)} → {formatLocalizedDate(sk.endDate, isEn)}
+                                                    </span>
+                                                  </button>
+
+                                                  {isSkOpen && (
+                                                    <div className="mt-1.5 pt-1 border-t border-[var(--ak-border)] space-y-0.5 pl-1.5">
+                                                      <div className="text-[9px] font-semibold text-[var(--ak-gold)]">
+                                                        {isEn
+                                                          ? 'Prana Dasha (Hour/Day Level):'
+                                                          : 'प्राण दशा (Prana — घंटा/दिन स्तर):'}
+                                                      </div>
+                                                      {computePranaPeriods(sk, new Date()).map((pr, pIdx) => (
+                                                        <div
+                                                          key={pIdx}
+                                                          className={`flex items-center justify-between text-[9px] ${
+                                                            pr.isCurrent
+                                                              ? 'text-emerald-300 font-bold'
+                                                              : 'text-[var(--ak-muted)]'
+                                                          }`}
+                                                        >
+                                                          <span>{isEn ? pr.lordId : pr.lordNameHi}</span>
+                                                          <span className="tabular-nums">
+                                                            {formatSubDayDateTime(pr.startMs, pr.startDate, isEn)} →{' '}
+                                                            {formatSubDayDateTime(pr.endMs, pr.endDate, isEn)}
+                                                          </span>
+                                                        </div>
+                                                      ))}
+                                                    </div>
+                                                  )}
+                                                </div>
+                                              );
+                                            })}
                                           </div>
                                         )}
                                       </div>

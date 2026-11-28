@@ -3,13 +3,14 @@ import { toPng } from 'html-to-image';
 import { Download, Maximize2, Sparkles, X, RefreshCw } from 'lucide-react';
 import { KundliChartSVG, type ChartStyle } from './KundliChartSVG';
 import { fetchWithTimeout, formatApiErrorMessage } from '../lib/httpClient';
-import type { DivisionalChartInfo, KundliResult } from '../types/kundli';
+import type { DivisionalChartInfo, DivisionId, GrahaId, KundliResult } from '../types/kundli';
 
 interface DivisionalChartsSectionProps {
   kundli: KundliResult;
   defaultChartStyle?: ChartStyle;
   defaultPaperTheme?: 'parchment' | 'cosmic';
   language?: 'hi-IN' | 'en-IN';
+  onSelectPlanet?: (planetId: GrahaId, vargaId: DivisionId) => void;
 }
 
 interface VargaAiResponse {
@@ -25,6 +26,7 @@ export const DivisionalChartsSection: React.FC<DivisionalChartsSectionProps> = (
   defaultChartStyle = 'north',
   defaultPaperTheme = 'parchment',
   language = 'hi-IN',
+  onSelectPlanet,
 }) => {
   const isEn = language.startsWith('en');
   const charts = kundli.divisionalCharts || [];
@@ -244,9 +246,10 @@ export const DivisionalChartsSection: React.FC<DivisionalChartsSectionProps> = (
               <div className="text-xs text-[var(--ak-muted)] mt-0.5">
                 {isEn ? 'Varga Lagna:' : 'वर्ग लग्न:'}{' '}
                 <strong className="text-[var(--ak-gold-champagne)]">
-                  {activeVarga.lagnaRashiNameHi}
+                  {isEn ? (activeVarga.lagnaRashiNameEn ?? activeVarga.lagnaRashiNameHi) : activeVarga.lagnaRashiNameHi}
                 </strong>{' '}
-                · {isEn ? 'Lord:' : 'स्वामी:'} {activeVarga.lagnaLordHi}
+                · {isEn ? 'Lord:' : 'स्वामी:'}{' '}
+                {isEn ? (activeVarga.lagnaLordEn ?? activeVarga.lagnaLordHi) : activeVarga.lagnaLordHi}
               </div>
             </div>
 
@@ -281,7 +284,9 @@ export const DivisionalChartsSection: React.FC<DivisionalChartsSectionProps> = (
               division={activeVarga.id}
               lagnaRashiIndex={activeVarga.lagnaRashiIndex}
               customPlacements={activeVarga.placements}
-              titleOverride={`${activeVarga.id} · ${activeVarga.nameHi}`}
+              titleOverride={`${activeVarga.id} · ${isEn ? activeVarga.nameEn : activeVarga.nameHi}`}
+              language={language}
+              onSelectPlanet={onSelectPlanet ? (pid) => onSelectPlanet(pid, activeVarga.id) : undefined}
               theme={svgTheme}
             />
           </div>
@@ -323,7 +328,7 @@ export const DivisionalChartsSection: React.FC<DivisionalChartsSectionProps> = (
                   {isEn ? 'Key Strengths' : 'सकारात्मक संकेत'}
                 </div>
                 <ul className="space-y-1 text-xs text-[var(--ak-muted)]">
-                  {activeVarga.strengthsHi.map((s, i) => (
+                  {(isEn && activeVarga.strengthsEn?.length ? activeVarga.strengthsEn : activeVarga.strengthsHi).map((s, i) => (
                     <li key={i}>• {s}</li>
                   ))}
                 </ul>
@@ -333,7 +338,7 @@ export const DivisionalChartsSection: React.FC<DivisionalChartsSectionProps> = (
                   {isEn ? 'Focus & Caution' : 'सावधानी व सुधार क्षेत्र'}
                 </div>
                 <ul className="space-y-1 text-xs text-[var(--ak-muted)]">
-                  {activeVarga.challengesHi.map((c, i) => (
+                  {(isEn && activeVarga.challengesEn?.length ? activeVarga.challengesEn : activeVarga.challengesHi).map((c, i) => (
                     <li key={i}>• {c}</li>
                   ))}
                 </ul>
@@ -400,8 +405,15 @@ export const DivisionalChartsSection: React.FC<DivisionalChartsSectionProps> = (
 
           {/* Varga Planetary Placements Table */}
           <div className="obsidian-card rounded-2xl overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[var(--ak-border)] text-sm font-bold text-[var(--ak-text)]">
-              {activeVarga.id} {isEn ? 'Planetary Placements' : 'में ग्रह स्थिति'}
+            <div className="px-5 py-3.5 border-b border-[var(--ak-border)] flex items-center justify-between gap-2 text-sm font-bold text-[var(--ak-text)]">
+              <span>
+                {activeVarga.id} {isEn ? 'Planetary Placements' : 'में ग्रह स्थिति'}
+              </span>
+              {onSelectPlanet && (
+                <span className="text-[11px] font-medium text-[var(--ak-gold)]">
+                  {isEn ? 'Click any planet for deep view' : 'विस्तृत फल हेतु ग्रह पर क्लिक करें'}
+                </span>
+              )}
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs sm:text-sm">
@@ -415,16 +427,26 @@ export const DivisionalChartsSection: React.FC<DivisionalChartsSectionProps> = (
                 </thead>
                 <tbody className="divide-y divide-[var(--ak-border)]">
                   {activeVarga.placements.map((p) => (
-                    <tr key={p.planetId} className="hover:bg-[var(--ak-bg-secondary)]/60">
-                      <td className="py-2.5 px-4 font-semibold text-[var(--ak-text)]">
+                    <tr
+                      key={p.planetId}
+                      onClick={() => onSelectPlanet?.(p.planetId, activeVarga.id)}
+                      className={`hover:bg-[var(--ak-bg-secondary)]/60 ${
+                        onSelectPlanet ? 'cursor-pointer' : ''
+                      }`}
+                    >
+                      <td className="py-2.5 px-4 font-semibold text-[var(--ak-gold-champagne)]">
                         {isEn ? p.nameEn : p.nameHi}
                         {p.isRetrograde && p.planetId !== 'Rahu' && p.planetId !== 'Ketu' ? ' *' : ''}
                       </td>
-                      <td className="py-2.5 px-4 text-[var(--ak-text)]">{p.rashiNameHi}</td>
+                      <td className="py-2.5 px-4 text-[var(--ak-text)]">
+                        {isEn ? (p.rashiNameEn ?? p.rashiNameHi) : p.rashiNameHi}
+                      </td>
                       <td className="py-2.5 px-4 text-center font-mono-tabular text-[var(--ak-gold-champagne)]">
                         {p.houseNumber}
                       </td>
-                      <td className="py-2.5 px-4 text-[var(--ak-muted)]">{p.dignityInVarga}</td>
+                      <td className="py-2.5 px-4 text-[var(--ak-muted)]">
+                        {isEn ? (p.dignityInVargaEn ?? p.dignityInVarga) : p.dignityInVarga}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -439,16 +461,21 @@ export const DivisionalChartsSection: React.FC<DivisionalChartsSectionProps> = (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={activeVarga.nameHi}
+          aria-label={isEn ? activeVarga.nameEn : activeVarga.nameHi}
           className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div className="obsidian-card rounded-2xl max-w-xl w-full p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-xs text-[var(--ak-gold)] font-semibold">
-                  {activeVarga.id} · {activeVarga.lagnaRashiNameHi} लग्न
+                  {activeVarga.id} ·{' '}
+                  {isEn
+                    ? `${activeVarga.lagnaRashiNameEn ?? activeVarga.lagnaRashiNameHi} Asc`
+                    : `${activeVarga.lagnaRashiNameHi} लग्न`}
                 </div>
-                <h3 className="text-lg font-bold text-[var(--ak-text)]">{activeVarga.nameHi}</h3>
+                <h3 className="text-lg font-bold text-[var(--ak-text)]">
+                  {isEn ? activeVarga.nameEn : activeVarga.nameHi}
+                </h3>
               </div>
               <button
                 type="button"
@@ -469,7 +496,9 @@ export const DivisionalChartsSection: React.FC<DivisionalChartsSectionProps> = (
                 division={activeVarga.id}
                 lagnaRashiIndex={activeVarga.lagnaRashiIndex}
                 customPlacements={activeVarga.placements}
-                titleOverride={`${activeVarga.id} · ${activeVarga.nameHi}`}
+                titleOverride={`${activeVarga.id} · ${isEn ? activeVarga.nameEn : activeVarga.nameHi}`}
+                language={language}
+                onSelectPlanet={onSelectPlanet ? (pid) => onSelectPlanet(pid, activeVarga.id) : undefined}
                 theme={svgTheme}
               />
             </div>

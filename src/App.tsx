@@ -4,6 +4,21 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  BookOpen,
+  Globe,
+  HeartHandshake,
+  Home,
+  LogOut,
+  Mic,
+  PlusCircle,
+  RefreshCw,
+  Settings,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { Header, type DashboardSection, type TopView } from './components/Header';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { CinematicIntro } from './components/CinematicIntro';
@@ -12,18 +27,26 @@ import { BirthDetailsForm } from './components/BirthDetailsForm';
 import { KundliDashboard } from './components/KundliDashboard';
 import { KundliMatchingSection } from './components/KundliMatchingSection';
 import { AstroVaaniSection } from './components/AstroVaaniSection';
+import { AstroGyaanSection } from './components/AstroGyaanSection';
+import { AdminControlPanel } from './components/AdminControlPanel';
 import { PanchangSection } from './components/PanchangSection';
 import { PanchangCalendarSection } from './components/PanchangCalendarSection';
+import type { PanchangPortalTab } from './components/PanchangPortalSection';
+import { PdfLibrarySection } from './components/PdfLibrarySection';
+import { PramanaAiSection } from './components/PramanaAiSection';
+import type { RemedyCategoryTab } from './components/RemediesSection';
 import { LearnAstrologySection } from './components/LearnAstrologySection';
 import { SettingsSection } from './components/SettingsSection';
+import { AuthModal } from './components/AuthModal';
+import { AuthScreen, type AuthenticatedUserSummary } from './components/AuthScreen';
+import { AstrologerConsultStrip } from './components/AstrologerConsultStrip';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { useSiteConfig } from './context/SiteConfigContext';
 import { fetchWithTimeout, formatApiErrorMessage } from './lib/httpClient';
-import { safeRemoveItem } from './lib/safeStorage';
 import {
+  clearUserScopedLocalCache,
   deleteProfileEverywhere,
   fetchRecentReports,
-  loadSavedProfiles,
-  loadSavedReportsLocal,
   logRecentReport,
   saveProfileEverywhere,
   syncProfilesWithServer,
@@ -43,17 +66,24 @@ import type {
 } from './types/kundli';
 
 export default function App() {
+  const { siteConfig, updateAvailableNotice, dismissUpdateNotice, refreshSiteConfig } =
+    useSiteConfig();
   const [settings, setSettings] = useState<AppSettings>(() => loadAppSettings());
   const [showIntro, setShowIntro] = useState<boolean>(() => !hasSeenCinematicIntro());
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
-  const [savedProfiles, setSavedProfiles] = useState<SavedKundliProfile[]>(() =>
-    loadSavedProfiles()
-  );
-  const [recentReports, setRecentReports] = useState<SavedReportRecord[]>(() =>
-    loadSavedReportsLocal()
-  );
+  const [savedProfiles, setSavedProfiles] = useState<SavedKundliProfile[]>([]);
+  const [recentReports, setRecentReports] = useState<SavedReportRecord[]>([]);
+
+  const [authChecked, setAuthChecked] = useState(false);
+  const [currentUser, setCurrentUser] = useState<AuthenticatedUserSummary | null>(null);
+  const [userRole, setUserRole] = useState<'SUPER_ADMIN' | 'NORMAL_USER'>('NORMAL_USER');
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
   const [activeView, setActiveView] = useState<TopView>('home');
+  const [panchangTab, setPanchangTab] = useState<PanchangPortalTab>('today');
+  const [remedyInitialTab, setRemedyInitialTab] = useState<RemedyCategoryTab>('all');
+
   const [activeKundli, setActiveKundli] = useState<KundliResult | null>(null);
   const [editingDetails, setEditingDetails] = useState<BirthDetails | null>(null);
   const [activeSection, setActiveSection] = useState<DashboardSection>('overview');
@@ -67,6 +97,83 @@ export default function App() {
   const [isCalculating, setIsCalculating] = useState(false);
   const [calcError, setCalcError] = useState<string | null>(null);
 
+  // Verify active HttpOnly session cookie on startup with transient retry resilience
+  useEffect(() => {
+    let cancelled = false;
+    const verifySession = async (attempt = 0): Promise<void> => {
+      try {
+        const res = await fetch('/api/user/role', {
+          credentials: 'include',
+          cache: 'no-store',
+        });
+        if (!res.ok) {
+          if (res.status >= 500 && attempt < 2 && !cancelled) {
+            await new Promise((r) => setTimeout(r, 700));
+            return verifySession(attempt + 1);
+          }
+          if (!cancelled) {
+            setUserRole('NORMAL_USER');
+            setCurrentUser(null);
+            setAuthChecked(true);
+          }
+          return;
+        }
+        const data = await res.json();
+        if (!cancelled) {
+          const role = data?.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'NORMAL_USER';
+          setUserRole(role);
+          setCurrentUser(data?.user || null);
+          setAuthChecked(true);
+        }
+      } catch {
+        if (attempt < 2 && !cancelled) {
+          await new Promise((r) => setTimeout(r, 700));
+          return verifySession(attempt + 1);
+        }
+        if (!cancelled) {
+          setUserRole('NORMAL_USER');
+          setCurrentUser(null);
+          setAuthChecked(true);
+        }
+      }
+    };
+    void verifySession();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleLoginSuccess = useCallback((user: AuthenticatedUserSummary) => {
+    clearUserScopedLocalCache();
+    setActiveKundli(null);
+    setEditingDetails(null);
+    setCurrentUser(user);
+    setUserRole(user.role);
+    setActiveView('home');
+  }, []);
+
+  const handleLogout = useCallback(() => {
+    clearUserScopedLocalCache();
+    setCurrentUser(null);
+    setUserRole('NORMAL_USER');
+    setSavedProfiles([]);
+    setRecentReports([]);
+    setActiveKundli(null);
+    setEditingDetails(null);
+    setActiveView('home');
+    fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (activeView === 'admin' && userRole !== 'SUPER_ADMIN') {
+      setActiveView('home');
+    }
+  }, [activeView, userRole]);
+
   // Sync theme, animation & font-size attributes to <html>
   useEffect(() => {
     document.documentElement.dataset.theme = settings.theme;
@@ -74,12 +181,17 @@ export default function App() {
     document.documentElement.dataset.fontSize = settings.fontSize;
   }, [settings.theme, settings.animations, settings.fontSize]);
 
-  // Sync saved profiles & reports with SQLite database on startup
+  // Load strictly user-scoped saved profiles & reports whenever authenticated user changes
   useEffect(() => {
+    if (!currentUser?.email) {
+      setSavedProfiles([]);
+      setRecentReports([]);
+      return;
+    }
     let cancelled = false;
     syncProfilesWithServer()
-      .then((merged) => {
-        if (!cancelled) setSavedProfiles(merged);
+      .then((profiles) => {
+        if (!cancelled) setSavedProfiles(profiles);
       })
       .catch(() => {});
     fetchRecentReports()
@@ -90,7 +202,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [currentUser?.email]);
 
   const handleUpdateSettings = useCallback((next: AppSettings) => {
     setSettings(next);
@@ -198,34 +310,39 @@ export default function App() {
     [handleGenerateKundli]
   );
 
-  const handleLoadProfileForVaani = useCallback(async (profile: SavedKundliProfile) => {
-    setIsCalculating(true);
-    setCalcError(null);
-    try {
-      const response = await fetchWithTimeout('/api/kundli', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(profile.birthDetails),
-        timeoutMs: 22_000,
-      });
-      const payload = await response.json();
-      if (!response.ok) {
-        throw new Error(typeof payload?.error === 'string' ? payload.error : 'कुंडली गणना में त्रुटि हुई।');
+  const handleLoadProfileForVaani = useCallback(
+    async (profile: SavedKundliProfile) => {
+      setIsCalculating(true);
+      setCalcError(null);
+      try {
+        const response = await fetchWithTimeout('/api/kundli', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(profile.birthDetails),
+          timeoutMs: 22_000,
+        });
+        const payload = await response.json();
+        if (!response.ok) {
+          throw new Error(
+            typeof payload?.error === 'string' ? payload.error : 'कुंडली गणना में त्रुटि हुई।'
+          );
+        }
+        setActiveKundli(payload as KundliResult);
+        setEditingDetails((payload as KundliResult).birthDetails);
+      } catch (err) {
+        setCalcError(
+          formatApiErrorMessage(
+            err,
+            settings.language.startsWith('en'),
+            'कुंडली लोड करने में समस्या आई।'
+          )
+        );
+      } finally {
+        setIsCalculating(false);
       }
-      setActiveKundli(payload as KundliResult);
-      setEditingDetails((payload as KundliResult).birthDetails);
-    } catch (err) {
-      setCalcError(
-        formatApiErrorMessage(
-          err,
-          settings.language.startsWith('en'),
-          'कुंडली लोड करने में समस्या आई।'
-        )
-      );
-    } finally {
-      setIsCalculating(false);
-    }
-  }, [settings.language]);
+    },
+    [settings.language]
+  );
 
   const handleDeleteProfile = useCallback(async (id: string) => {
     const updated = await deleteProfileEverywhere(id);
@@ -234,7 +351,7 @@ export default function App() {
 
   const handleClearAllProfiles = useCallback(async () => {
     const ids = savedProfiles.map((p) => p.id);
-    safeRemoveItem('apni_kundli_saved_profiles_v1');
+    clearUserScopedLocalCache();
     setSavedProfiles([]);
     await Promise.allSettled(
       ids.map((id) =>
@@ -270,6 +387,9 @@ export default function App() {
   const handleNavigateView = useCallback(
     (view: TopView) => {
       setCalcError(null);
+      if (view === 'admin' && userRole !== 'SUPER_ADMIN') {
+        return;
+      }
       if (view === 'kundli' && !activeKundli) {
         if (savedProfiles.length > 0) {
           handleLoadProfile(savedProfiles[0], { section: 'overview' });
@@ -279,10 +399,13 @@ export default function App() {
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
+      if (view === 'panchang_calendar') {
+        setPanchangTab('today');
+      }
       setActiveView(view);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [activeKundli, handleLoadProfile, savedProfiles]
+    [activeKundli, handleLoadProfile, savedProfiles, userRole]
   );
 
   const handleOpenKundliSection = useCallback(
@@ -322,6 +445,52 @@ export default function App() {
   }, [activeKundli]);
 
   const isEn = settings.language.startsWith('en');
+  const liveAnnouncement = isEn
+    ? siteConfig.announcementEn || siteConfig.announcementHi
+    : siteConfig.announcementHi || siteConfig.announcementEn;
+
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center bg-[#070B1E] text-[#F3D37A]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-10 h-10 rounded-full border-2 border-[#C6A15B] border-t-transparent animate-spin" />
+          <span className="text-xs tracking-wide uppercase">Verifying Secure Session...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return <AuthScreen onLoginSuccess={handleLoginSuccess} language={settings.language} />;
+  }
+
+  if (siteConfig.maintenanceMode && userRole !== 'SUPER_ADMIN') {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center p-6 bg-gradient-to-br from-[#070B1E] via-[#170C34] to-[#081533] text-[var(--ak-text)]">
+        <div className="max-w-md w-full rounded-2xl obsidian-card border border-[var(--ak-gold)]/40 p-6 text-center space-y-4">
+          <div className="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center mx-auto text-amber-400">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <h1 className="text-lg font-display font-bold text-[var(--ak-gold-champagne)]">
+            {isEn ? 'Scheduled Maintenance' : 'पोर्टल रखरखाव (Maintenance Mode)'}
+          </h1>
+          <p className="text-xs text-[var(--ak-muted)] leading-relaxed">
+            {isEn
+              ? 'The portal is temporarily undergoing maintenance. Please check back shortly.'
+              : 'पोर्टल में आवश्यक तकनीकी सुधार कार्य चल रहा है। कृपया कुछ समय बाद पुनः प्रयास करें।'}
+          </p>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="w-full min-h-[40px] rounded-xl obsidian-btn-outline text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>{isEn ? 'Logout' : 'लॉगआउट करें'}</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div id="top" className="min-h-screen flex flex-col bg-[var(--ak-bg)] text-[var(--ak-text)]">
@@ -332,9 +501,128 @@ export default function App() {
       <Header
         activeView={activeView}
         hasKundli={Boolean(activeKundli)}
+        activeKundli={activeKundli}
+        savedProfiles={savedProfiles}
         language={settings.language}
+        liveAnnouncement={liveAnnouncement}
+        updateAvailableNotice={updateAvailableNotice}
+        userRole={userRole}
+        currentUser={currentUser}
         onNavigate={handleNavigateView}
+        onSelectProfile={(p) => handleLoadProfile(p, { section: 'overview' })}
+        onRefreshUpdate={() => void refreshSiteConfig()}
+        onDismissUpdate={dismissUpdateNotice}
+        onOpenAuth={() => setIsAuthModalOpen(true)}
+        onLogout={handleLogout}
       />
+
+      {liveAnnouncement && (
+        <div
+          className="border-b border-[#C6A15B]/35 px-4 py-2 text-center text-xs font-medium text-[#F3EFE6] no-print"
+          style={{ backgroundColor: 'rgba(198,161,91,0.16)' }}
+        >
+          <span>✦ {liveAnnouncement}</span>
+        </div>
+      )}
+
+      {updateAvailableNotice && (
+        <div className="bg-[#151A28] border-b border-emerald-500/40 px-4 py-2 flex items-center justify-center gap-3 text-xs text-emerald-200 no-print">
+          <span>
+            {isEn
+              ? `Live Portal Updated to v${siteConfig.configVersion}`
+              : `नया लाइव अपडेट (v${siteConfig.configVersion}) स्वतः लागू हो गया है`}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              void refreshSiteConfig();
+              dismissUpdateNotice();
+            }}
+            className="inline-flex items-center gap-1 underline font-semibold text-emerald-300 cursor-pointer"
+          >
+            <RefreshCw className="w-3 h-3" />
+            {isEn ? 'OK' : 'ठीक है'}
+          </button>
+        </div>
+      )}
+
+      {isDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex no-print" role="dialog" aria-modal="true">
+          <div
+            className="fixed inset-0 bg-black/65 backdrop-blur-xs"
+            onClick={() => setIsDrawerOpen(false)}
+          />
+          <aside className="relative z-10 w-72 max-w-[82vw] bg-[#10141F] border-r border-[#C6A15B]/35 p-5 flex flex-col justify-between shadow-2xl">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img
+                    src={siteConfig.logoUrl || '/logo.jpg'}
+                    alt={siteConfig.siteTitle}
+                    className="w-8 h-8 rounded-full object-cover border border-[#C6A15B]"
+                  />
+                  <span className="text-sm font-bold text-[#E2C285] truncate">
+                    {siteConfig.siteTitle}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsDrawerOpen(false)}
+                  aria-label="Close Menu"
+                  className="p-1.5 text-gray-400 hover:text-white cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <nav className="space-y-1.5 text-sm">
+                {[
+                  { id: 'home' as TopView, label: 'होम (Home Hub)', Icon: Home, visible: true },
+                  { id: 'create' as TopView, label: 'नवीन कुंडली / खोलें', Icon: PlusCircle, visible: true },
+                  { id: 'panchang_calendar' as TopView, label: 'हिंदू पंचांग, व्रत व मुहूर्त', Icon: Globe, visible: true },
+                  { id: 'matching' as TopView, label: 'कुंडली मिलान (36 गुण)', Icon: HeartHandshake, visible: true },
+                  { id: 'astro_gyaan' as TopView, label: 'एस्ट्रो-ज्ञान (BPHS FAQ)', Icon: BookOpen, visible: true },
+                  { id: 'astro_vaani' as TopView, label: 'AI ज्योतिष गुरु (Jyotish Guru)', Icon: Sparkles, visible: true },
+                  { id: 'pramana_ai' as TopView, label: 'प्रमाण AI · सत्यता एवं साक्ष्य', Icon: ShieldCheck, visible: true },
+                  { id: 'settings' as TopView, label: 'सेटिंग्स (Settings)', Icon: Settings, visible: true },
+                  { id: 'admin' as TopView, label: 'Admin Security Center', Icon: Globe, visible: userRole === 'SUPER_ADMIN' },
+                ]
+                  .filter((item) => item.visible)
+                  .map(({ id, label, Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        setIsDrawerOpen(false);
+                        handleNavigateView(id);
+                      }}
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition cursor-pointer ${
+                        activeView === id
+                          ? 'bg-[#C6A15B]/20 text-[#E2C285] font-semibold'
+                          : 'text-[#D0D7E2] hover:bg-white/5'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 text-[#C6A15B]" />
+                      <span>{label}</span>
+                    </button>
+                  ))}
+              </nav>
+
+              <div className="pt-2">
+                <AstrologerConsultStrip
+                  variant="compact"
+                  language={settings.language}
+                  activeKundli={activeKundli}
+                />
+              </div>
+            </div>
+
+            <div className="text-[11px] text-[#9CA6B8] border-t border-white/10 pt-3">
+              Live Portal v{siteConfig.configVersion}
+            </div>
+          </aside>
+        </div>
+      )}
 
       <main className="flex-1">
         {calcError && (
@@ -371,28 +659,66 @@ export default function App() {
         {activeView === 'home' && (
           <HomeHub
             activeKundli={activeKundli}
-            savedProfiles={savedProfiles}
-            recentReports={recentReports}
             language={settings.language}
             onNavigateView={handleNavigateView}
-            onOpenKundliSection={handleOpenKundliSection}
-            onLoadProfile={(p) => handleLoadProfile(p, { section: 'overview' })}
-            onDeleteProfile={(id) => void handleDeleteProfile(id)}
+            onOpenKundliSection={(sec, ch) => {
+              if (sec === 'remedies') setRemedyInitialTab('all');
+              handleOpenKundliSection(sec, ch);
+            }}
+            onOpenPanchang={() => {
+              setPanchangTab('today');
+              setActiveView('panchang_calendar');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenMuhurat={() => {
+              setPanchangTab('muhurat');
+              setActiveView('panchang_calendar');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenGemstones={() => {
+              setRemedyInitialTab('gemstone');
+              handleOpenKundliSection('remedies');
+            }}
+            onOpenRemedies={() => {
+              setRemedyInitialTab('all');
+              handleOpenKundliSection('remedies');
+            }}
+            onOpenProfile={() => setIsAuthModalOpen(true)}
+            onOpenPramanaAi={() => handleNavigateView('pramana_ai')}
           />
         )}
 
         {activeView === 'create' && (
           <BirthDetailsForm
+            key="create-new"
+            initialTab="new"
             initialDetails={editingDetails}
             defaultAyanamsa={settings.ayanamsa}
             savedProfiles={savedProfiles}
             isSubmitting={isCalculating}
             language={settings.language}
-            onSubmit={(details, shouldSave) =>
-              void handleGenerateKundli(details, shouldSave)
-            }
+            onSubmit={(details, shouldSave) => void handleGenerateKundli(details, shouldSave)}
             onLoadProfile={(p) => handleLoadProfile(p)}
             onDeleteProfile={(id) => void handleDeleteProfile(id)}
+            onNavigateHome={() => handleNavigateView('home')}
+            onOpenMenu={() => setIsDrawerOpen(true)}
+          />
+        )}
+
+        {activeView === 'saved_kundlis' && (
+          <BirthDetailsForm
+            key="saved-open"
+            initialTab="open"
+            initialDetails={editingDetails}
+            defaultAyanamsa={settings.ayanamsa}
+            savedProfiles={savedProfiles}
+            isSubmitting={isCalculating}
+            language={settings.language}
+            onSubmit={(details, shouldSave) => void handleGenerateKundli(details, shouldSave)}
+            onLoadProfile={(p) => handleLoadProfile(p)}
+            onDeleteProfile={(id) => void handleDeleteProfile(id)}
+            onNavigateHome={() => handleNavigateView('home')}
+            onOpenMenu={() => setIsDrawerOpen(true)}
           />
         )}
 
@@ -401,9 +727,13 @@ export default function App() {
             kundli={activeKundli}
             activeSection={activeSection}
             initialBookChapter={initialBookChapter}
+            initialRemedyTab={remedyInitialTab}
             settings={settings}
             isSaved={Boolean(matchingSavedProfile)}
-            onSelectSection={handleSelectDashboardSection}
+            onSelectSection={(sec) => {
+              if (sec === 'remedies') setRemedyInitialTab('all');
+              handleSelectDashboardSection(sec);
+            }}
             onSaveProfile={() => void handleSaveCurrent()}
             onDeleteCurrentProfile={() => void handleDeleteCurrent()}
             onEditDetails={handleEditDetails}
@@ -437,6 +767,16 @@ export default function App() {
           />
         )}
 
+        {activeView === 'astro_gyaan' && (
+          <AstroGyaanSection
+            lang={isEn ? 'en' : 'hi'}
+            onAskAstroVaani={(q) => {
+              setPendingVaaniQuestion(q);
+              handleNavigateView('astro_vaani');
+            }}
+          />
+        )}
+
         {activeView === 'panchang' && (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 lg:pb-12">
             <PanchangSection kundli={activeKundli} language={settings.language} />
@@ -446,14 +786,42 @@ export default function App() {
         {activeView === 'panchang_calendar' && (
           <PanchangCalendarSection
             kundli={activeKundli}
+            savedProfiles={savedProfiles}
             language={settings.language}
             defaultAyanamsa={settings.ayanamsa}
+            initialTab={panchangTab}
           />
         )}
 
-        {activeView === 'learn' && (
-          <LearnAstrologySection language={settings.language} />
+        {activeView === 'pdf_library' && (
+          <PdfLibrarySection
+            activeKundli={activeKundli}
+            savedProfiles={savedProfiles}
+            recentReports={recentReports}
+            language={settings.language}
+            onOpenFullReport={() => handleOpenKundliSection('full_report')}
+            onOpenPanchangPdf={() => {
+              setPanchangTab('monthly');
+              setActiveView('panchang_calendar');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onCreateKundli={() => handleNavigateView('create')}
+            onLoadProfileForPdf={(p) => handleLoadProfile(p, { section: 'pdf' })}
+            onPdfExported={handlePdfExported}
+          />
         )}
+
+        {activeView === 'pramana_ai' && (
+          <PramanaAiSection
+            kundli={activeKundli}
+            savedProfiles={savedProfiles}
+            language={settings.language}
+            onSelectProfile={(p) => void handleLoadProfileForVaani(p)}
+            onCreateKundli={() => handleNavigateView('create')}
+          />
+        )}
+
+        {activeView === 'learn' && <LearnAstrologySection language={settings.language} />}
 
         {activeView === 'settings' && (
           <SettingsSection
@@ -462,7 +830,15 @@ export default function App() {
             onReplayIntro={() => setShowIntro(true)}
             savedProfilesCount={savedProfiles.length}
             onClearAllProfiles={() => void handleClearAllProfiles()}
+            onOpenAdminPanel={() => handleNavigateView('admin')}
+            userRole={userRole}
+            currentUser={currentUser}
+            onOpenAuth={() => setIsAuthModalOpen(true)}
           />
+        )}
+
+        {activeView === 'admin' && userRole === 'SUPER_ADMIN' && (
+          <AdminControlPanel currentUser={currentUser} onLogout={handleLogout} />
         )}
       </main>
 
@@ -470,25 +846,45 @@ export default function App() {
 
       <MobileBottomNav
         activeView={activeView}
-        hasKundli={Boolean(activeKundli)}
+        isProfileOpen={isAuthModalOpen}
         language={settings.language}
         onNavigate={handleNavigateView}
+        onOpenProfile={() => setIsAuthModalOpen(true)}
       />
 
       <footer className="border-t border-[var(--ak-border)] bg-[var(--ak-bg-secondary)] py-6 px-4 sm:px-6 lg:px-8 mb-14 lg:mb-0 no-print">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[var(--ak-muted)]">
-          <span>
-            ॐ Apni Kundli — Swiss Ephemeris एवं वैदिक ज्योतिष · Obsidian Royal Edition
-          </span>
-          <span>
-            निर्माता (Developer):{' '}
-            <strong className="font-semibold text-[var(--ak-gold-champagne)]">
-              Aditya Tripathi
-            </strong>{' '}
-            · सभी जन्म विवरण सुरक्षित रहते हैं।
-          </span>
+        <div className="max-w-7xl mx-auto space-y-3">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[var(--ak-muted)]">
+            <span>
+              ॐ {siteConfig.siteTitle} — Swiss Ephemeris एवं वैदिक ज्योतिष · Live v{siteConfig.configVersion}
+            </span>
+            <span>सभी जन्म विवरण व व्यक्तिगत डेटा सुरक्षित रहते हैं।</span>
+          </div>
+          <AstrologerConsultStrip
+            variant="footer"
+            language={settings.language}
+            activeKundli={activeKundli}
+          />
         </div>
       </footer>
+
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        currentUser={currentUser}
+        onLoginSuccess={handleLoginSuccess}
+        onProfileUpdated={(patch) =>
+          setCurrentUser((prev) =>
+            prev ? { ...prev, name: patch.name, mobile: patch.mobile } : prev
+          )
+        }
+        onLogout={handleLogout}
+        onOpenAdminPanel={() => {
+          setIsAuthModalOpen(false);
+          handleNavigateView('admin');
+        }}
+        language={settings.language}
+      />
     </div>
   );
 }

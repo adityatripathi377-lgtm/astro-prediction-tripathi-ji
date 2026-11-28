@@ -45,9 +45,16 @@ export async function fetchWithTimeout(
     controller.abort();
   }, timeoutMs);
 
+  const mergedHeaders = new Headers(fetchInit.headers || {});
+  if (!mergedHeaders.has('X-Requested-With')) {
+    mergedHeaders.set('X-Requested-With', 'XMLHttpRequest');
+  }
+
   try {
     return await fetch(input, {
       ...fetchInit,
+      headers: mergedHeaders,
+      credentials: fetchInit.credentials ?? 'include',
       signal: controller.signal,
     });
   } catch (err) {

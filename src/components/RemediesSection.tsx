@@ -1,23 +1,29 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { RotateCcw, Plus, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { buildRemediesReport } from '../lib/remediesEngine';
 import type { KundliResult } from '../types/kundli';
 
+export type RemedyCategoryTab = 'all' | 'dosha' | 'gemstone' | 'mantra';
+
 interface RemediesSectionProps {
   kundli: KundliResult;
   language?: 'hi-IN' | 'en-IN';
+  initialFilter?: RemedyCategoryTab;
 }
-
-type RemedyCategoryTab = 'all' | 'dosha' | 'gemstone' | 'mantra';
 
 export const RemediesSection: React.FC<RemediesSectionProps> = ({
   kundli,
   language = 'hi-IN',
+  initialFilter = 'all',
 }) => {
   const isEn = language.startsWith('en');
-  const [activeFilter, setActiveFilter] = useState<RemedyCategoryTab>('all');
+  const [activeFilter, setActiveFilter] = useState<RemedyCategoryTab>(initialFilter);
   const [selectedMantraId, setSelectedMantraId] = useState<string>('');
   const [japaCount, setJapaCount] = useState<number>(0);
+
+  useEffect(() => {
+    setActiveFilter(initialFilter);
+  }, [initialFilter]);
 
   const report = useMemo(() => buildRemediesReport(kundli), [kundli]);
 

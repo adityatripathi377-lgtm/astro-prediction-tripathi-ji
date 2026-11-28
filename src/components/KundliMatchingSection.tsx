@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { CURATED_CITIES } from '../data/indianCities';
 import { KundliChartSVG } from './KundliChartSVG';
+import { AstrologerConsultStrip } from './AstrologerConsultStrip';
 import { loadMatchHistory, saveMatchHistoryRecord } from '../lib/settingsStore';
 import { fetchWithTimeout, formatApiErrorMessage } from '../lib/httpClient';
 import { exportKundliToPdf } from '../lib/pdfExport';
@@ -575,6 +576,9 @@ export const KundliMatchingSection: React.FC<KundliMatchingSectionProps> = ({
                 <div><strong>नाड़ी एवं भकूट:</strong> {matchResult.nadiAnalysisHi} {matchResult.bhakootAnalysisHi}</div>
                 <div><strong>नवांश तुलना:</strong> {matchResult.d9NavamshaComparisonHi}</div>
               </div>
+              <div className="pt-2.5 border-t border-[#E5DFD3] text-[10.5px] font-semibold text-[#5C4419]">
+                WhatsApp परामर्श: Astrologer Shiv Shankar Tiwari Ji (9891199085, 8800619065) · Astrologer Aditya Tripathi (9711269596)
+              </div>
             </div>
           </div>
         </div>
@@ -622,6 +626,12 @@ export const KundliMatchingSection: React.FC<KundliMatchingSectionProps> = ({
           </div>
         </div>
       )}
+
+      <AstrologerConsultStrip
+        variant="obsidian"
+        language={language}
+        contextTopic={isEn ? '36-Guna Kundli Milan & Marriage Compatibility' : '36-गुण कुंडली मिलान एवं विवाह परामर्श'}
+      />
     </section>
   );
 };

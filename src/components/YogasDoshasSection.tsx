@@ -1,19 +1,28 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, AlertTriangle, Info, ShieldCheck } from 'lucide-react';
-import type { KundliResult } from '../types/kundli';
+import type { GrahaId, KundliResult } from '../types/kundli';
 
 interface YogasDoshasSectionProps {
   kundli: KundliResult;
   language?: 'hi-IN' | 'en-IN';
   onOpenRemedies?: () => void;
+  onSelectPlanet?: (planetId: GrahaId) => void;
 }
 
 type YogaFilter = 'all' | 'दोष' | 'राजयोग' | 'शुभ योग';
+
+const CATEGORY_EN: Record<string, string> = {
+  'दोष': 'Dosha',
+  'राजयोग': 'Rajyoga',
+  'शुभ योग': 'Auspicious Yoga',
+  'अन्य योग': 'Special Yoga',
+};
 
 export const YogasDoshasSection: React.FC<YogasDoshasSectionProps> = ({
   kundli,
   language = 'hi-IN',
   onOpenRemedies,
+  onSelectPlanet,
 }) => {
   const isEn = language.startsWith('en');
   const [filter, setFilter] = useState<YogaFilter>('all');
@@ -41,6 +50,30 @@ export const YogasDoshasSection: React.FC<YogasDoshasSectionProps> = ({
   const doshas = filteredItems.filter((item) => item.category === 'दोष');
   const yogas = filteredItems.filter((item) => item.category !== 'दोष');
 
+  const renderPlanetChips = (involved?: string[]) => {
+    if (!involved || involved.length === 0) return null;
+    return (
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="text-[var(--ak-muted)]">{isEn ? 'Planets:' : 'संबंधित ग्रह:'}</span>
+        {involved.map((pid) => {
+          const pObj = kundli.planets.find((pl) => pl.id === pid);
+          const label = pObj ? (isEn ? pObj.nameEn : pObj.nameHi) : pid;
+          return (
+            <button
+              key={pid}
+              type="button"
+              onClick={() => pObj && onSelectPlanet?.(pObj.id)}
+              disabled={!pObj}
+              className="px-2 py-0.5 rounded bg-[var(--ak-gold)]/12 border border-[var(--ak-gold)]/35 text-[var(--ak-gold-champagne)] hover:bg-[var(--ak-gold)]/22 cursor-pointer disabled:cursor-default disabled:opacity-80"
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
   return (
     <section className="space-y-8">
       <div className="pb-4 border-b border-[var(--ak-border)] flex flex-col lg:flex-row lg:items-end justify-between gap-4">
@@ -52,8 +85,8 @@ export const YogasDoshasSection: React.FC<YogasDoshasSectionProps> = ({
           </h2>
           <p className="text-sm text-[var(--ak-muted)] mt-1">
             {isEn
-              ? 'Classical Parashari verification of Mangal Dosha, Kaal Sarp, Panch Mahapurusha, Gajakesari, Vipareet Rajyoga & exceptions.'
-              : 'मांगलिक दोष (भंग नियमों सहित), कालसर्प योग, पंच महापुरुष, गजकेसरी, विपरीत राजयोग व अन्य शास्त्रीय योगों का परीक्षण।'}
+              ? 'Classical Parashari verification of Mangal Dosha, Kaal Sarp, Panch Mahapurusha, Gajakesari, Vipareet Rajyoga, Dhan Yoga & cancellations.'
+              : 'मांगलिक दोष (भंग नियमों सहित), कालसर्प योग, पंच महापुरुष, गजकेसरी, बुधादित्य, धन योग व विपरीत राजयोग का परीक्षण।'}
           </p>
         </div>
 
@@ -127,6 +160,22 @@ export const YogasDoshasSection: React.FC<YogasDoshasSectionProps> = ({
             {doshas.map((item) => {
               const isCancelled = Boolean(item.cancelled);
               const hasActiveDosha = item.present && !isCancelled;
+              const statusText = isEn
+                ? (item.statusLabelEn ?? item.statusLabelHi)
+                : item.statusLabelHi;
+              const severityText = isEn
+                ? (item.severityOrStrengthEn ?? item.severityOrStrengthHi)
+                : item.severityOrStrengthHi;
+              const explanationText = isEn
+                ? (item.explanationEn ?? item.explanationHi)
+                : item.explanationHi;
+              const exceptionText = isEn
+                ? (item.exceptionsOrCancellationsEn ?? item.exceptionsOrCancellationsHi)
+                : item.exceptionsOrCancellationsHi;
+              const remedyText = isEn
+                ? (item.remedyOrGuidanceEn ?? item.remedyOrGuidanceHi)
+                : item.remedyOrGuidanceHi;
+
               return (
                 <article
                   key={item.id}
@@ -142,41 +191,44 @@ export const YogasDoshasSection: React.FC<YogasDoshasSectionProps> = ({
                           {hasActiveDosha ? (
                             <>
                               <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
-                              <span className="text-amber-400">{item.statusLabelHi}</span>
+                              <span className="text-amber-400">{statusText}</span>
                             </>
                           ) : isCancelled ? (
                             <>
                               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
                               <span className="text-emerald-400">
-                                {item.statusLabelHi} ({isEn ? 'Cancelled' : 'दोष भंग'})
+                                {statusText} ({isEn ? 'Cancelled' : 'दोष भंग'})
                               </span>
                             </>
                           ) : (
                             <>
                               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                              <span className="text-emerald-400">{item.statusLabelHi}</span>
+                              <span className="text-emerald-400">{statusText}</span>
                             </>
                           )}
                           <span aria-hidden="true" className="text-[var(--ak-muted)]">·</span>
-                          <span className="text-[var(--ak-muted)]">{item.severityOrStrengthHi}</span>
+                          <span className="text-[var(--ak-muted)]">{severityText}</span>
                         </div>
                       </div>
                     </div>
 
-                    {item.involvedPlanets && item.involvedPlanets.length > 0 && (
-                      <div className="mt-2.5 text-xs text-[var(--ak-gold)]">
-                        {isEn ? 'Planets:' : 'संबंधित ग्रह:'} {item.involvedPlanets.join(' · ')}
+                    {renderPlanetChips(item.involvedPlanets)}
+
+                    {item.involvedHouses && item.involvedHouses.length > 0 && (
+                      <div className="mt-1.5 text-[11px] text-[var(--ak-muted)]">
+                        {isEn ? 'Houses:' : 'प्रभावित भाव:'}{' '}
+                        {item.involvedHouses.map((h) => (isEn ? `H${h}` : `${h}वाँ`)).join(', ')}
                       </div>
                     )}
 
                     <p className="mt-3 text-sm leading-relaxed text-[var(--ak-text)]/90">
-                      {item.explanationHi}
+                      {explanationText}
                     </p>
 
-                    {item.exceptionsOrCancellationsHi && (
+                    {exceptionText && (
                       <div className="mt-3 p-3 rounded-xl obsidian-surface-sub text-xs text-[var(--ak-gold-champagne)] leading-relaxed">
                         <strong>{isEn ? 'Exception / Bhanga Check:' : 'दोष भंग / परिहार नियम:'} </strong>
-                        {item.exceptionsOrCancellationsHi}
+                        {exceptionText}
                       </div>
                     )}
                   </div>
@@ -186,7 +238,7 @@ export const YogasDoshasSection: React.FC<YogasDoshasSectionProps> = ({
                       {isEn ? 'Guidance & Remedies' : 'सुझाव एवं मार्गदर्शन'}
                     </div>
                     <p className="mt-1 text-sm text-[var(--ak-muted)] leading-relaxed">
-                      {item.remedyOrGuidanceHi}
+                      {remedyText}
                     </p>
                   </div>
                 </article>
@@ -205,6 +257,17 @@ export const YogasDoshasSection: React.FC<YogasDoshasSectionProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {yogas.map((item) => {
               const isCaution = item.category === 'अन्य योग';
+              const catLabel = isEn ? (CATEGORY_EN[item.category] ?? item.category) : item.category;
+              const statusText = isEn
+                ? (item.severityOrStrengthEn ?? item.severityOrStrengthHi)
+                : item.severityOrStrengthHi;
+              const explanationText = isEn
+                ? (item.explanationEn ?? item.explanationHi)
+                : item.explanationHi;
+              const remedyText = isEn
+                ? (item.remedyOrGuidanceEn ?? item.remedyOrGuidanceHi)
+                : item.remedyOrGuidanceHi;
+
               return (
                 <article
                   key={item.id}
@@ -218,10 +281,18 @@ export const YogasDoshasSection: React.FC<YogasDoshasSectionProps> = ({
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <div className="text-xs font-medium text-[var(--ak-gold)]">
-                          {item.category}
-                          {item.involvedPlanets && item.involvedPlanets.length > 0
-                            ? ` · ${item.involvedPlanets.join(' / ')}`
-                            : ''}
+                          {catLabel}
+                          {item.statusType && (
+                            <span className="ml-1.5 opacity-80">
+                              · {item.statusType === 'full'
+                                ? isEn ? 'Full' : 'पूर्ण'
+                                : item.statusType === 'partial'
+                                  ? isEn ? 'Partial' : 'आंशिक'
+                                  : item.statusType === 'cancelled'
+                                    ? isEn ? 'Cancelled' : 'भंग'
+                                    : isEn ? 'Absent' : 'अनुपस्थित'}
+                            </span>
+                          )}
                         </div>
                         <h4 className="mt-0.5 text-lg font-bold text-[var(--ak-text)]">
                           {isEn && item.titleEn ? item.titleEn : item.titleHi}
@@ -232,12 +303,12 @@ export const YogasDoshasSection: React.FC<YogasDoshasSectionProps> = ({
                           isCaution ? (
                             <>
                               <Info className="w-4 h-4 text-amber-400" />
-                              <span className="text-amber-400">{item.severityOrStrengthHi}</span>
+                              <span className="text-amber-400">{statusText}</span>
                             </>
                           ) : (
                             <>
                               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                              <span className="text-emerald-400">{item.severityOrStrengthHi}</span>
+                              <span className="text-emerald-400">{statusText}</span>
                             </>
                           )
                         ) : (
@@ -248,8 +319,17 @@ export const YogasDoshasSection: React.FC<YogasDoshasSectionProps> = ({
                       </div>
                     </div>
 
+                    {renderPlanetChips(item.involvedPlanets)}
+
+                    {item.involvedHouses && item.involvedHouses.length > 0 && (
+                      <div className="mt-1.5 text-[11px] text-[var(--ak-muted)]">
+                        {isEn ? 'Houses:' : 'संबंधित भाव:'}{' '}
+                        {item.involvedHouses.map((h) => (isEn ? `H${h}` : `${h}वाँ`)).join(', ')}
+                      </div>
+                    )}
+
                     <p className="mt-3 text-sm leading-relaxed text-[var(--ak-text)]/90">
-                      {item.explanationHi}
+                      {explanationText}
                     </p>
                   </div>
 
@@ -258,7 +338,7 @@ export const YogasDoshasSection: React.FC<YogasDoshasSectionProps> = ({
                       <span className="font-semibold text-[var(--ak-gold-champagne)]">
                         {isEn ? 'Effects & Direction: ' : 'फल और दिशा: '}
                       </span>
-                      {item.remedyOrGuidanceHi}
+                      {remedyText}
                     </p>
                   </div>
                 </article>

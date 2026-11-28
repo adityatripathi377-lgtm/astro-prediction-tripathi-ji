@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import sweph from 'sweph';
 import {
   AYANAMSA_LABELS,
@@ -8,23 +10,84 @@ import {
   NAKSHATRAS,
   normalizeDeg,
   RASHIS,
+  resolveDashaDaysPerYear,
+  resolveLocalDateTimeUTC,
   type RawEphemerisBody,
 } from './vedicEngine.ts';
-import { calculatePanchang } from './panchangEngine.ts';
+import { getDivisionalSignIndex } from './advancedJyotish.ts';
+import {
+  calculateDailyPanchangWithSwissEph,
+  calculateMonthlyPanchangFull,
+} from './swissPanchangService.ts';
 import type {
   AyanamsaCode,
   BirthDetails,
+  CalculationAuditInfo,
   CalculationSettings,
+  CalendarTradition,
   CityOption,
   GrahaId,
   KundliResult,
+  ObservanceConvention,
   PanchangMonthSummary,
   PanchangReport,
   PlanetPosition,
+  SensitivityShiftRow,
   TransitPlanetRow,
   TransitReport,
   VarshaphalReport,
 } from '../types/kundli.ts';
+
+interface EpheState {
+  initialized: boolean;
+  ephePath: string;
+  mode: 'SWIEPH' | 'MOSEPH';
+  epheFlag: number;
+}
+
+const epheState: EpheState = {
+  initialized: false,
+  ephePath: './ephemeris',
+  mode: 'MOSEPH',
+  epheFlag: sweph.constants.SEFLG_MOSEPH,
+};
+
+export function initSwissEphemerisPath(): EpheState {
+  if (epheState.initialized) return epheState;
+
+  const candidates = [
+    process.env.SWISSEPH_PATH,
+    path.resolve(process.cwd(), 'ephemeris'),
+    path.resolve(process.cwd(), 'public', 'ephemeris'),
+  ].filter((p): p is string => Boolean(p));
+
+  let selectedPath = path.resolve(process.cwd(), 'ephemeris');
+  let hasSe1 = false;
+
+  for (const dir of candidates) {
+    try {
+      if (fs.existsSync(dir)) {
+        const files = fs.readdirSync(dir);
+        if (files.some((f) => f.endsWith('.se1'))) {
+          selectedPath = dir;
+          hasSe1 = true;
+          break;
+        }
+      }
+    } catch {
+      // ignore fs permission errors
+    }
+  }
+
+  sweph.set_ephe_path(selectedPath);
+  epheState.ephePath = selectedPath;
+  epheState.mode = hasSe1 ? 'SWIEPH' : 'MOSEPH';
+  epheState.epheFlag = hasSe1
+    ? sweph.constants.SEFLG_SWIEPH
+    : sweph.constants.SEFLG_MOSEPH;
+  epheState.initialized = true;
+  return epheState;
+}
 
 function getSweAyanamsaMode(code: AyanamsaCode): number {
   switch (code) {
@@ -59,13 +122,22 @@ function dateToJdUT(d: Date): { jdET: number; jdUT: number } {
   return { jdET: jdRes.data[0], jdUT: jdRes.data[1] };
 }
 
+function jdUtToDate(jdUt: number): Date {
+  const res = sweph.jdut1_to_utc(jdUt, sweph.constants.SE_GREG_CAL);
+  const wholeSec = Math.floor(res.second);
+  const ms = Math.round((res.second - wholeSec) * 1000);
+  return new Date(Date.UTC(res.year, res.month - 1, res.day, res.hour, res.minute, wholeSec, ms));
+}
+
 function computeSiderealBodies(
   jdET: number,
-  nodeType: CalculationSettings['nodeType']
+  nodeType: CalculationSettings['nodeType'],
+  includeDeclination = true
 ): RawEphemerisBody[] {
-  const epheFlag = sweph.constants.SEFLG_MOSEPH;
+  const { epheFlag } = initSwissEphemerisPath();
   const calcFlags =
     epheFlag | sweph.constants.SEFLG_SIDEREAL | sweph.constants.SEFLG_SPEED;
+  const eqFlags = epheFlag | sweph.constants.SEFLG_EQUATORIAL;
 
   const rahuSweId =
     nodeType === 'TRUE'
@@ -93,10 +165,17 @@ function computeSiderealBodies(
     }
     const lon = normalizeDeg(res.data[0]);
     const speed = res.data[3];
+    let declinationDeg: number | undefined;
+    if (includeDeclination) {
+      const eqRes = sweph.calc(jdET, spec.sweId, eqFlags);
+      if (eqRes.flag >= 0 && typeof eqRes.data[1] === 'number') {
+        declinationDeg = eqRes.data[1];
+      }
+    }
     if (spec.id === 'Rahu') {
       rahuLon = lon;
     }
-    rawBodies.push({ id: spec.id, lon, speed });
+    rawBodies.push({ id: spec.id, lon, speed, declinationDeg });
   }
 
   rawBodies.push({
@@ -108,28 +187,105 @@ function computeSiderealBodies(
   return rawBodies;
 }
 
+function buildSensitivityTable(params: {
+  birthUtc: Date;
+  timezone: string;
+  latitude: number;
+  longitude: number;
+  houseSystem: CalculationSettings['houseSystem'];
+  epheFlag: number;
+  baseLagnaIdx: number;
+  baseNavamsaIdx: number;
+  baseMoonNakIdx: number;
+  baseMoonPada: number;
+}): SensitivityShiftRow[] {
+  const offsets = [-5, 0, 1, 5, 10, 15];
+  const nakSpan = 360 / 27;
+  const calcFlags = params.epheFlag | sweph.constants.SEFLG_SIDEREAL | sweph.constants.SEFLG_SPEED;
+
+  const fmtTime = new Intl.DateTimeFormat('en-IN', {
+    timeZone: params.timezone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+
+  return offsets.map((offsetMinutes) => {
+    const shiftedDate = new Date(params.birthUtc.getTime() + offsetMinutes * 60000);
+    const { jdET, jdUT } = dateToJdUT(shiftedDate);
+    const hRes = sweph.houses_ex(
+      jdUT,
+      sweph.constants.SEFLG_SIDEREAL,
+      params.latitude,
+      params.longitude,
+      params.houseSystem || 'W'
+    );
+    const ascLon = normalizeDeg(hRes.data.points[0]);
+    const lagnaIdx = Math.floor(ascLon / 30);
+    const navIdx = getDivisionalSignIndex(ascLon, 'D9');
+
+    const moonRes = sweph.calc(jdET, sweph.constants.SE_MOON, calcFlags);
+    const moonLon = normalizeDeg(moonRes.data[0]);
+    const moonNakIdx = Math.min(26, Math.floor(moonLon / nakSpan));
+    const moonPada = Math.min(4, Math.floor((moonLon % nakSpan) / (nakSpan / 4)) + 1);
+
+    const changedFromBase =
+      lagnaIdx !== params.baseLagnaIdx ||
+      navIdx !== params.baseNavamsaIdx ||
+      moonNakIdx !== params.baseMoonNakIdx ||
+      moonPada !== params.baseMoonPada;
+
+    return {
+      offsetMinutes,
+      localTimeFormatted: fmtTime.format(shiftedDate),
+      lagnaRashiNameHi: RASHIS[lagnaIdx].nameHi,
+      lagnaDegreeFormatted: formatDegMinSec(ascLon % 30),
+      navamsaRashiNameHi: RASHIS[navIdx].nameHi,
+      moonNakshatraNameHi: NAKSHATRAS[moonNakIdx].nameHi,
+      moonPada,
+      changedFromBase,
+    };
+  });
+}
+
+function getVarshaBhavaChalitHouse(lon: number, cusps: number[], ascLon: number): number {
+  if (cusps.length === 12) {
+    for (let i = 0; i < 12; i++) {
+      const prev = cusps[(i + 11) % 12];
+      const curr = cusps[i];
+      const next = cusps[(i + 1) % 12];
+      const start = normalizeDeg(prev + normalizeDeg(curr - prev) / 2);
+      const end = normalizeDeg(curr + normalizeDeg(next - curr) / 2);
+      const inArc = start <= end ? lon >= start && lon < end : lon >= start || lon < end;
+      if (inArc) return i + 1;
+    }
+  }
+  const lagnaStart = normalizeDeg(ascLon - 15);
+  return Math.min(12, Math.floor(normalizeDeg(lon - lagnaStart) / 30) + 1);
+}
+
 /**
  * Server-side Kundli calculation powered by native Swiss Ephemeris (sweph 2.10.3).
  * Supports configurable Ayanamsa (Lahiri/KP/Raman/Fagan-Bradley/Yukteshwar/True Citra),
- * Mean/True Rahu-Ketu, and Whole-Sign/Equal/Placidus/Campanus houses.
+ * Mean/True Rahu-Ketu, Whole-Sign/Equal/Placidus/Campanus houses, and Dasha conventions.
  */
 export function calculateKundliWithSwissEph(details: BirthDetails): KundliResult {
-  const settings: CalculationSettings = details.settings ?? {
-    ayanamsa: 'LAHIRI',
-    nodeType: 'MEAN',
-    houseSystem: 'W',
+  const { ephePath, mode, epheFlag } = initSwissEphemerisPath();
+  const settings: CalculationSettings = {
+    ayanamsa: details.settings?.ayanamsa ?? 'LAHIRI',
+    nodeType: details.settings?.nodeType ?? 'MEAN',
+    houseSystem: details.settings?.houseSystem ?? 'W',
+    dashaYearConvention: details.settings?.dashaYearConvention ?? '365.2425',
+    rahuKetuAspects: details.settings?.rahuKetuAspects ?? 'parashari_5_7_9',
   };
 
-  const birthUtc = localDateTimeToUTC(
-    details.date,
-    details.time,
-    details.city.timezone || 'Asia/Kolkata'
-  );
+  const tz = details.city.timezone || 'Asia/Kolkata';
+  const tzResolved = resolveLocalDateTimeUTC(details.date, details.time, tz);
+  const { birthUtc, offsetMinutes, offsetLabel, dstStatus } = tzResolved;
 
   const { jdET, jdUT } = dateToJdUT(birthUtc);
   sweph.set_sid_mode(getSweAyanamsaMode(settings.ayanamsa), 0, 0);
 
-  const epheFlag = sweph.constants.SEFLG_MOSEPH;
   const ayanRes = sweph.get_ayanamsa_ex_ut(jdUT, epheFlag);
   const ayanamsaDeg = ayanRes.data;
 
@@ -151,19 +307,64 @@ export function calculateKundliWithSwissEph(details: BirthDetails): KundliResult
     ? housesRes.data.houses.slice(0, 12).map((d) => normalizeDeg(d))
     : undefined;
 
-  const rawBodies = computeSiderealBodies(jdET, settings.nodeType);
+  const rawBodies = computeSiderealBodies(jdET, settings.nodeType, true);
+  const moonBody = rawBodies.find((b) => b.id === 'Chandra')!;
+  const nakSpan = 360 / 27;
+  const baseLagnaIdx = Math.floor(ascSiderealLon / 30);
+  const baseNavamsaIdx = getDivisionalSignIndex(ascSiderealLon, 'D9');
+  const baseMoonNakIdx = Math.min(26, Math.floor(moonBody.lon / nakSpan));
+  const baseMoonPada = Math.min(4, Math.floor((moonBody.lon % nakSpan) / (nakSpan / 4)) + 1);
+
+  const sensitivityTable = buildSensitivityTable({
+    birthUtc,
+    timezone: tz,
+    latitude: details.city.latitude,
+    longitude: details.city.longitude,
+    houseSystem: settings.houseSystem,
+    epheFlag,
+    baseLagnaIdx,
+    baseNavamsaIdx,
+    baseMoonNakIdx,
+    baseMoonPada,
+  });
+
+  const deltaTSeconds = Number(((jdET - jdUT) * 86400).toFixed(2));
+  const calculationAudit: CalculationAuditInfo = {
+    ephemerisMode: mode,
+    ephePathConfigured: ephePath,
+    swissEphVersion: sweph.version(),
+    utcTimestampIso: birthUtc.toISOString(),
+    timezone: tz,
+    timezoneOffsetMinutes: offsetMinutes,
+    timezoneOffsetLabel: offsetLabel,
+    dstStatus,
+    julianDayUT: Number(jdUT.toFixed(6)),
+    julianDayTT: Number(jdET.toFixed(6)),
+    deltaTSeconds,
+    ayanamsaDeg: Number(ayanamsaDeg.toFixed(6)),
+    dashaYearDays: resolveDashaDaysPerYear(settings.dashaYearConvention),
+    nodeType: settings.nodeType,
+    houseSystem: settings.houseSystem,
+    rahuKetuAspects: settings.rahuKetuAspects,
+    sensitivityTable,
+  };
 
   return buildKundliFromEphemeris({
     details,
     birthUtc,
     julianDayUT: jdUT,
+    julianDayTT: jdET,
+    ephemerisPrecision: mode,
+    dstStatus,
+    timezoneOffsetMinutes: offsetMinutes,
+    calculationAudit,
     ayanamsaDeg,
     ascSiderealLon,
     midheavenLon,
     bhavaCusps,
     settings,
     rawBodies,
-    engineName: `Swiss Ephemeris v${sweph.version()} (${AYANAMSA_LABELS[settings.ayanamsa]?.en ?? settings.ayanamsa})`,
+    engineName: `Swiss Ephemeris v${sweph.version()} [${mode}] (${AYANAMSA_LABELS[settings.ayanamsa]?.en ?? settings.ayanamsa})`,
   });
 }
 
@@ -174,6 +375,7 @@ export function calculateTransitsWithSwissEph(
   kundli: KundliResult,
   targetDateIso?: string
 ): TransitReport {
+  const { epheFlag } = initSwissEphemerisPath();
   const settings: CalculationSettings = kundli.calculationSettings ?? {
     ayanamsa: 'LAHIRI',
     nodeType: 'MEAN',
@@ -187,8 +389,8 @@ export function calculateTransitsWithSwissEph(
       : new Date();
 
   const { jdET, jdUT } = dateToJdUT(refDate);
-  const ayanRes = sweph.get_ayanamsa_ex_ut(jdUT, sweph.constants.SEFLG_MOSEPH);
-  const bodies = computeSiderealBodies(jdET, settings.nodeType);
+  const ayanRes = sweph.get_ayanamsa_ex_ut(jdUT, epheFlag);
+  const bodies = computeSiderealBodies(jdET, settings.nodeType, false);
 
   const natalLagSign = kundli.ascendant.rashiIndex;
   const natalMoonSign = kundli.moonSignInfo.rashiIndex;
@@ -205,7 +407,6 @@ export function calculateTransitsWithSwissEph(
     const bavRow = kundli.ashtakvarga.bhinnashtakvarga.find((r) => r.planetId === b.id);
     const bindus = bavRow ? bavRow.bindusByRashi[rashiIdx] : 4;
 
-    // Classical Gochar auspiciousness from Moon + Ashtakvarga bindus
     const goodFromMoon: Record<GrahaId, number[]> = {
       Surya: [3, 6, 10, 11],
       Chandra: [1, 3, 6, 7, 10, 11],
@@ -257,7 +458,6 @@ export function calculateTransitsWithSwissEph(
   const rahuT = transits.find((t) => t.id === 'Rahu')!;
   const ketuT = transits.find((t) => t.id === 'Ketu')!;
 
-  // Sade Sati (Saturn in 12th, 1st, 2nd from natal Moon)
   const sadeActive = [12, 1, 2].includes(saturnT.houseFromMoon);
   const sadePhaseHi =
     saturnT.houseFromMoon === 12
@@ -268,7 +468,6 @@ export function calculateTransitsWithSwissEph(
           ? 'तृतीय चरण (अस्त — आर्थिक व पारिवारिक पुनर्गठन)'
           : 'साढ़ेसाती सक्रिय नहीं है';
 
-  // Dhaiya (Saturn in 4th or 8th from natal Moon)
   const dhaiyaActive = [4, 8].includes(saturnT.houseFromMoon);
 
   const mdName = kundli.currentMahadasha?.lordNameHi ?? 'प्रमुख';
@@ -283,7 +482,7 @@ export function calculateTransitsWithSwissEph(
   const getSlowPlanetSignAtOffsetDays = (sweId: number, offsetDays: number) => {
     const d = new Date(refDate.getTime() + offsetDays * 86400000);
     const { jdET: j } = dateToJdUT(d);
-    const res = sweph.calc(j, sweId, sweph.constants.SEFLG_MOSEPH | sweph.constants.SEFLG_SIDEREAL);
+    const res = sweph.calc(j, sweId, epheFlag | sweph.constants.SEFLG_SIDEREAL);
     const idx = Math.floor(normalizeDeg(res.data[0]) / 30);
     return RASHIS[idx].nameHi;
   };
@@ -334,11 +533,14 @@ export function calculateTransitsWithSwissEph(
 
 /**
  * Tajika Solar Return (Varshaphal) powered by Swiss Ephemeris Newton-Raphson solver.
+ * Fixed: computes true D9 Navamsha placements, Surya Siddhanta planetary combustion orbs,
+ * and Sripati Bhava Chalit house placements.
  */
 export function calculateVarshaphalWithSwissEph(
   kundli: KundliResult,
   targetYear: number
 ): VarshaphalReport {
+  const { epheFlag } = initSwissEphemerisPath();
   const settings: CalculationSettings = kundli.calculationSettings ?? {
     ayanamsa: 'LAHIRI',
     nodeType: 'MEAN',
@@ -350,7 +552,6 @@ export function calculateVarshaphalWithSwissEph(
   const birthDate = new Date(kundli.utcTimestampIso);
   const birthYear = birthDate.getUTCFullYear();
 
-  // Initial guess: same month/day/time in targetYear
   let guessMs = Date.UTC(
     targetYear,
     birthDate.getUTCMonth(),
@@ -360,10 +561,8 @@ export function calculateVarshaphalWithSwissEph(
     birthDate.getUTCSeconds()
   );
 
-  const epheFlag = sweph.constants.SEFLG_MOSEPH;
   const sunFlags = epheFlag | sweph.constants.SEFLG_SIDEREAL | sweph.constants.SEFLG_SPEED;
 
-  // Converge Solar Return longitude to < 0.0001 deg
   for (let iter = 0; iter < 12; iter++) {
     const { jdET } = dateToJdUT(new Date(guessMs));
     const sunRes = sweph.calc(jdET, sweph.constants.SE_SUN, sunFlags);
@@ -386,12 +585,16 @@ export function calculateVarshaphalWithSwissEph(
     sweph.constants.SEFLG_SIDEREAL,
     kundli.birthDetails.city.latitude,
     kundli.birthDetails.city.longitude,
-    'W'
+    settings.houseSystem || 'W'
   );
   const varshaAscLon = normalizeDeg(housesRes.data.points[0]);
   const varshaLagnaRashiIndex = Math.floor(varshaAscLon / 30);
+  const varshaNavamsaLagnaIdx = getDivisionalSignIndex(varshaAscLon, 'D9');
+  const varshaCusps = Array.isArray(housesRes.data.houses)
+    ? housesRes.data.houses.slice(0, 12).map((d) => normalizeDeg(d))
+    : [];
 
-  const rawBodies = computeSiderealBodies(jdET, settings.nodeType);
+  const rawBodies = computeSiderealBodies(jdET, settings.nodeType, false);
   const nakSpan = 360 / 27;
   const sunLonRet = rawBodies.find((b) => b.id === 'Surya')?.lon ?? natalSun;
 
@@ -401,12 +604,23 @@ export function calculateVarshaphalWithSwissEph(
     const nakIdx = Math.floor(b.lon / nakSpan);
     const pada = Math.min(4, Math.floor((b.lon % nakSpan) / (nakSpan / 4)) + 1);
     const house = ((rashiIdx - varshaLagnaRashiIndex + 12) % 12) + 1;
+    const bhavaChalitHouse = getVarshaBhavaChalitHouse(b.lon, varshaCusps, varshaAscLon);
+    const navamsaRashiIndex = getDivisionalSignIndex(b.lon, 'D9');
+    const navamsaHouse = ((navamsaRashiIndex - varshaNavamsaLagnaIdx + 12) % 12) + 1;
     const meta = GRAHA_META[b.id];
     const rashiMeta = RASHIS[rashiIdx];
     const nakMeta = NAKSHATRAS[nakIdx];
     const isRetrograde = b.id !== 'Surya' && b.id !== 'Chandra' && b.speed < 0;
+
     let angDiff = Math.abs(b.lon - sunLonRet);
     if (angDiff > 180) angDiff = 360 - angDiff;
+    let isCombust = false;
+    if (b.id === 'Chandra') isCombust = angDiff <= 12;
+    else if (b.id === 'Mangal') isCombust = angDiff <= 17;
+    else if (b.id === 'Budha') isCombust = angDiff <= (isRetrograde ? 12 : 14);
+    else if (b.id === 'Guru') isCombust = angDiff <= 11;
+    else if (b.id === 'Shukra') isCombust = angDiff <= (isRetrograde ? 8 : 10);
+    else if (b.id === 'Shani') isCombust = angDiff <= 15;
 
     return {
       id: b.id,
@@ -424,12 +638,12 @@ export function calculateVarshaphalWithSwissEph(
       nakshatraLordHi: nakMeta.lordHi,
       pada,
       house,
-      bhavaChalitHouse: house,
-      navamsaRashiIndex: rashiIdx,
-      navamsaRashiNameHi: rashiMeta.nameHi,
-      navamsaHouse: house,
+      bhavaChalitHouse,
+      navamsaRashiIndex,
+      navamsaRashiNameHi: RASHIS[navamsaRashiIndex].nameHi,
+      navamsaHouse,
       isRetrograde,
-      isCombust: b.id !== 'Surya' && b.id !== 'Rahu' && b.id !== 'Ketu' && angDiff <= 11,
+      isCombust,
       dignity: 'सम राशि',
       nature: meta.nature,
       functionalNature: 'सम',
@@ -440,14 +654,12 @@ export function calculateVarshaphalWithSwissEph(
     };
   });
 
-  // Muntha = (Natal Lagna Rashi + completedYears) % 12
   const completedYears = Math.max(0, targetYear - birthYear);
   const munthaRashiIndex = (kundli.ascendant.rashiIndex + completedYears) % 12;
   const munthaHouseInVarsha = ((munthaRashiIndex - varshaLagnaRashiIndex + 12) % 12) + 1;
   const munthaLordNameHi = RASHIS[munthaRashiIndex].lordHi;
   const varsheshLordNameHi = RASHIS[varshaLagnaRashiIndex].lordHi;
 
-  // Mudda Dasha (365.2425 days divided proportionally by 120-year Vimshottari weights)
   const varshaMoon = planets.find((p) => p.id === 'Chandra')!;
   const muddaSeq: { id: GrahaId; nameHi: string; years: number; themeHi: string }[] = [
     { id: 'Ketu', nameHi: 'केतु', years: 7, themeHi: 'आत्मचिंतन, आध्यात्मिक स्पष्टता एवं अनावश्यक तनाव से दूरी।' },
@@ -515,32 +727,10 @@ export function calculatePanchangWithSwissEph(params: {
   dateIso?: string;
   city: CityOption;
   ayanamsa?: AyanamsaCode;
+  tradition?: CalendarTradition;
+  observance?: ObservanceConvention;
 }): PanchangReport {
-  const dateIso =
-    params.dateIso && /^\d{4}-\d{2}-\d{2}$/.test(params.dateIso)
-      ? params.dateIso
-      : new Date().toISOString().slice(0, 10);
-  const ayanamsa = params.ayanamsa ?? 'LAHIRI';
-  sweph.set_sid_mode(getSweAyanamsaMode(ayanamsa), 0, 0);
-
-  const tz = params.city.timezone || 'Asia/Kolkata';
-  const refUtc = localDateTimeToUTC(dateIso, '06:30:00', tz);
-  const { jdET } = dateToJdUT(refUtc);
-  const bodies = computeSiderealBodies(jdET, 'MEAN');
-  const sunLon = bodies.find((b) => b.id === 'Surya')?.lon;
-  const moonLon = bodies.find((b) => b.id === 'Chandra')?.lon;
-  const ayanRes = sweph.get_ayanamsa_ex(jdET, sweph.constants.SEFLG_MOSEPH);
-  const ayanLabel = `${AYANAMSA_LABELS[ayanamsa].hi} · Swiss Ephemeris`;
-  const ayanFmt = formatDegMinSec(ayanRes.data);
-
-  return calculatePanchang({
-    dateIso,
-    city: params.city,
-    sunSiderealLon: sunLon,
-    moonSiderealLon: moonLon,
-    ayanamsaName: ayanLabel,
-    ayanamsaFormatted: ayanFmt,
-  });
+  return calculateDailyPanchangWithSwissEph(params);
 }
 
 export function calculateMonthlyPanchangWithSwissEph(params: {
@@ -548,32 +738,8 @@ export function calculateMonthlyPanchangWithSwissEph(params: {
   month: number; // 1..12
   city: CityOption;
   ayanamsa?: AyanamsaCode;
+  tradition?: CalendarTradition;
+  observance?: ObservanceConvention;
 }): PanchangMonthSummary {
-  const { year, month, city } = params;
-  const ayanamsa = params.ayanamsa ?? 'LAHIRI';
-  sweph.set_sid_mode(getSweAyanamsaMode(ayanamsa), 0, 0);
-
-  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const days: PanchangReport[] = [];
-
-  for (let d = 1; d <= daysInMonth; d++) {
-    const dateIso = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    days.push(calculatePanchangWithSwissEph({ dateIso, city, ayanamsa }));
-  }
-
-  const sample = days[0];
-  return {
-    year,
-    month,
-    locationNameHi: city.nameHi,
-    timezone: city.timezone || 'Asia/Kolkata',
-    ayanamsaName: sample?.ayanamsaName || `${AYANAMSA_LABELS[ayanamsa].hi} · Swiss Ephemeris`,
-    conventionNoteHi:
-      sample?.conventionNoteHi ||
-      `दृक् गणित · उदया तिथि (सूर्योदय आधारित) · पूर्णिमांत मास · ${AYANAMSA_LABELS[ayanamsa].hi}`,
-    conventionNoteEn:
-      sample?.conventionNoteEn ||
-      `Drik Ganita · Sunrise Udaya Tithi · Purnimanta Month · ${AYANAMSA_LABELS[ayanamsa].en}`,
-    days,
-  };
+  return calculateMonthlyPanchangFull(params);
 }
